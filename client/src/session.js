@@ -5,6 +5,9 @@ export function readSession() {
     const session = JSON.parse(window.sessionStorage.getItem(key));
     if (typeof session?.token === 'string' && session.token &&
         typeof session.user?.username === 'string' && ['user', 'admin'].includes(session.user.role)) {
+      if (typeof session.user.avatar === 'string' && session.user.avatar.startsWith('data:image/webp;base64,')) {
+        session.user.avatar = '/api/avatars/me';
+      }
       return session;
     }
   } catch {

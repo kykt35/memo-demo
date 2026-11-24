@@ -8,7 +8,7 @@ RUN npm run build && npm prune --omit=dev
 FROM node:24-bookworm-slim
 ENV NODE_ENV=production
 WORKDIR /app
-RUN mkdir /data && chown node:node /data
+RUN mkdir -p /data /app/tmp/storage && chown node:node /data /app/tmp/storage
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/client/dist ./client/dist
 COPY package.json ./

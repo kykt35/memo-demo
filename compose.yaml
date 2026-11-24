@@ -10,6 +10,7 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}
     volumes:
       - memo-data:/data
+      - ./tmp/storage:/app/tmp/storage
 
 volumes:
   memo-data:

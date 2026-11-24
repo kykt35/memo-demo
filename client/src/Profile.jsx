@@ -1,8 +1,31 @@
 import React, { useEffect, useState } from 'react';
 
-export function Avatar({ username, src }) {
-  return src ? <img className="avatar" src={src} alt="" /> :
-    <span className="avatar" aria-hidden="true">{Array.from(username)[0]?.toUpperCase()}</span>;
+function StoredAvatar({ src, token, fallback }) {
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    const controller = new AbortController();
+    let objectUrl;
+    async function load() {
+      const res = await fetch(src, { headers: { Authorization: 'Bearer ' + token }, signal: controller.signal });
+      if (!res.ok) return;
+      const blob = await res.blob();
+      if (controller.signal.aborted) return;
+      objectUrl = URL.createObjectURL(blob);
+      setUrl(objectUrl);
+    }
+    load().catch(() => {}); // Keep showing the initial if the image is unavailable.
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [src, token]);
+  return url ? <img className="avatar" src={url} alt="" /> : fallback;
+}
+
+export function Avatar({ username, src, token }) {
+  const fallback = <span className="avatar" aria-hidden="true">{Array.from(username)[0]?.toUpperCase()}</span>;
+  if (src?.startsWith('/api/avatars/')) return <StoredAvatar key={src} src={src} token={token} fallback={fallback} />;
+  return src?.startsWith('blob:') ? <img className="avatar" src={src} alt="" /> : fallback;
 }
 
 function readImage(file) {
@@ -14,7 +37,7 @@ function readImage(file) {
   });
 }
 
-export default function Profile({ initial, request, onSave }) {
+export default function Profile({ initial, request, onSave, token }) {
   const [username, setUsername] = useState(initial.username);
   // undefined keeps the current image; null removes it.
   const [file, setFile] = useState(undefined);
@@ -59,7 +82,7 @@ export default function Profile({ initial, request, onSave }) {
   const changed = username.trim() !== initial.username || file !== undefined;
   return <section className="panel profile">
     <form onSubmit={save}>
-      <div className="preview"><Avatar username={username} src={src} /></div>
+      <div className="preview"><Avatar username={username} src={src} token={token} /></div>
       <label>アバター画像<input type="file" accept="image/jpeg,image/png,image/webp" onChange={selectImage} disabled={busy} /></label>
       <small>JPEG・PNG・WebP、2 MiB まで。画像の中央を正方形に切り抜きます。</small>
       {src && <button type="button" disabled={busy} onClick={() => { setFile(initial.avatar ? null : undefined); setError(''); setNotice(''); }}>画像を外す</button>}

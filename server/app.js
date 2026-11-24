@@ -4,9 +4,11 @@ import { authenticate, login } from './auth.js';
 import { memoRoutes } from './memos.js';
 import { userSummary } from './admin.js';
 import { profileRoutes } from './profile.js';
+import { avatarStorage } from './avatar-storage.js';
 
-export function createApp(db, key) {
+export function createApp(db, key, storageDirectory = fileURLToPath(new URL('../tmp/storage/', import.meta.url))) {
   const app = express();
+  const storage = avatarStorage(db, storageDirectory);
   app.disable('x-powered-by');
   app.use((req, res, next) => {
     const started = performance.now();
@@ -21,7 +23,8 @@ export function createApp(db, key) {
   const json = express.json({ limit: '64kb' });
   app.post('/api/login', json, login(db, key));
   app.use('/api', authenticate(db, key));
-  app.use('/api/profile', profileRoutes(db));
+  app.get('/api/avatars/:filename', storage.serve);
+  app.use('/api/profile', profileRoutes(db, storage));
   app.use('/api/memos', json, memoRoutes(db));
   app.get('/api/admin/users', userSummary(db));
   app.use('/api', (_req, res) => res.status(404).json({ error: 'API が見つかりません。' }));

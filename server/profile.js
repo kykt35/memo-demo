@@ -12,17 +12,12 @@ async function thumbnail(value) {
   if (input.length > maxBytes) throw new Error(invalidImage);
   const image = sharp(input, { limitInputPixels: 25_000_000 });
   if ((await image.metadata()).format !== match[1]) throw new Error(invalidImage);
-  const output = await image.rotate().resize(128, 128, { fit: 'cover' }).webp().toBuffer();
-  return 'data:image/webp;base64,' + output.toString('base64');
+  return image.rotate().resize(128, 128, { fit: 'cover' }).webp().toBuffer();
 }
 
-export function profileRoutes(db) {
+export function profileRoutes(db, storage) {
   const router = express.Router();
   const get = db.prepare('SELECT username, role, avatar FROM users WHERE id = ?');
-  const update = db.prepare(`
-    UPDATE users SET username = COALESCE(?, username), avatar = CASE WHEN ? THEN ? ELSE avatar END
-    WHERE id = ? RETURNING username, role, avatar
-  `);
   router.get('/', (req, res) => res.json(get.get(req.user.id)));
   router.patch('/', express.json({ limit: '3mb' }), async (req, res) => {
     const data = req.body ?? {};
@@ -42,7 +37,7 @@ export function profileRoutes(db) {
       catch { return res.status(400).json({ error: invalidImage }); }
     }
     try {
-      res.json(update.get(name, Number(hasAvatar), avatar, req.user.id));
+      res.json(storage.updateProfile(req.user.id, name, hasAvatar ? avatar : undefined));
     } catch (error) {
       if (error.errcode !== 2067) throw error;
       res.status(409).json({ error: 'このユーザー名はすでに使われています。' });

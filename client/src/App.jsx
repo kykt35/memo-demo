@@ -69,18 +69,18 @@ function Workspace({ page, session, onLogout, onProfileChange }) {
       <NavLink to="/memos">マイメモ</NavLink>
       {session.user.role === 'admin' && <NavLink to="/admin">管理画面</NavLink>}
     </nav><NavLink className="account" to="/profile" aria-label={session.user.username + ' のプロフィール'}>
-      <Avatar username={session.user.username} src={session.user.avatar} /><span>{session.user.username}</span>
+      <Avatar username={session.user.username} src={session.user.avatar} token={session.token} /><span>{session.user.username}</span>
     </NavLink><button className="quiet" onClick={logout}>ログアウト</button></div></header>
     <main className="workspace"><h1>{pages[page].title}</h1>
       {error ? <div role="alert">{error} <button onClick={() => { setError(''); refresh(n => n + 1); }}>再読み込み</button></div> :
         entries === null ? <p role="status">読み込み中…</p> :
         page === 'memos' ? <Memos initial={entries} request={request} /> :
-        page === 'profile' ? <Profile initial={entries} request={request} onSave={user => {
+        page === 'profile' ? <Profile initial={entries} request={request} token={session.token} onSave={user => {
           setEntries(user); onProfileChange(session, user);
         }} /> :
         <section className="panel"><h2>ユーザー別のメモ件数</h2>
           <table><thead><tr><th>ユーザー名</th><th>権限</th><th>メモ件数</th></tr></thead>
-          <tbody>{entries.map(row => <tr key={row.username}><td><span className="person"><Avatar username={row.username} src={row.avatar} />{row.username}</span></td><td>{row.role === 'admin' ? '管理者' : '一般'}</td><td>{row.memo_count}</td></tr>)}</tbody></table>
+          <tbody>{entries.map(row => <tr key={row.username}><td><span className="person"><Avatar username={row.username} src={row.avatar} token={session.token} />{row.username}</span></td><td>{row.role === 'admin' ? '管理者' : '一般'}</td><td>{row.memo_count}</td></tr>)}</tbody></table>
         </section>}
     </main>
   </>;

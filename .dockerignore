@@ -4,4 +4,5 @@ node_modules
 client/dist
 *.sqlite*
 test
+tmp/storage
 client/src/*.test.jsx
