@@ -1,0 +1,15 @@
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      ALICE_PASSWORD: ${ALICE_PASSWORD:?ALICE_PASSWORD is required}
+      BOB_PASSWORD: ${BOB_PASSWORD:?BOB_PASSWORD is required}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}
+    volumes:
+      - memo-data:/data
+
+volumes:
+  memo-data:
