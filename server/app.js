@@ -1,6 +1,8 @@
 import express from 'express';
 import { fileURLToPath } from 'node:url';
 import { authenticate, login } from './auth.js';
+import { memoRoutes } from './memos.js';
+import { userSummary } from './admin.js';
 
 export function createApp(db, key) {
   const app = express();
@@ -9,6 +11,8 @@ export function createApp(db, key) {
   app.use(express.json({ limit: '64kb' }));
   app.post('/api/login', login(db, key));
   app.use('/api', authenticate(db, key));
+  app.use('/api/memos', memoRoutes(db));
+  app.get('/api/admin/users', userSummary(db));
   app.use('/api', (_req, res) => res.status(404).json({ error: 'API が見つかりません。' }));
   app.use(express.static(fileURLToPath(new URL('../client/dist/', import.meta.url))));
   app.use((error, _req, res, _next) => {
