@@ -8,9 +8,7 @@ fi
 umask 077
 temp=$(mktemp .env.setup.XXXXXX)
 trap 'rm -f "$temp"' EXIT
-for name in JWT_SECRET ALICE_PASSWORD BOB_PASSWORD ADMIN_PASSWORD; do
-  value=$(openssl rand -hex 32)
-  printf '%s=%s\n' "$name" "$value" >> "$temp"
-done
+secret=$(openssl rand -hex 32)
+sed "s/^JWT_SECRET=\$/JWT_SECRET=$secret/" .env.example > "$temp"
 ln "$temp" .env
 echo '初期パスワードと署名鍵を .env に保存しました。'

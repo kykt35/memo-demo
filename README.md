@@ -11,7 +11,15 @@ sh scripts/setup-env.sh
 docker compose up -d --build
 ```
 
-[メモ帳を開く](http://localhost:3000)。初期ユーザーは `alice`、`bob`、`admin`。ログインにはローカルの `.env` に生成された各ユーザーのパスワードを使う。自分で設定する場合は初回起動前に `.env.example` を `.env` にコピーして記入する。JWT_SECRET は32バイト以上とする。
+[メモ帳を開く](http://localhost:3000)。講義用のログイン情報は次のとおり。
+
+| ユーザー名 | パスワード | 権限 |
+|---|---|---|
+| `alice` | `alice-memo` | 一般 |
+| `bob` | `bob-memo` | 一般 |
+| `admin` | `admin-memo` | 管理者 |
+
+セットアップ時に JWT 署名鍵をランダムに生成する。初期パスワードを変えたい場合は、初回起動前に `.env` を編集する。
 
 ## 講義の操作手順
 
