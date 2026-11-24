@@ -36,7 +36,9 @@ header { border-bottom: 1px solid #cbd1c3; background: #fcfcf6; }
 .bar, .workspace { max-width: 1080px; margin: auto; padding-inline: clamp(1rem, 4vw, 3rem); }
 .bar { display: flex; align-items: center; gap: 1rem; min-height: 70px; }
 nav { display: flex; gap: .35rem; flex: 1; }
-nav button, .quiet { border-color: transparent; background: transparent; font-size: .88rem; }
+nav a, .quiet { border-color: transparent; background: transparent; font-size: .88rem; }
+nav a { color: inherit; padding: .55rem .9rem; border-radius: 6px; text-decoration: none; }
+nav a:hover { background: #edf0e8; }
 nav [aria-current] { background: #e6ece2; font-weight: bold; }
 .username, time, .count, .empty { color: #596659; }
 .workspace { padding-block: clamp(2rem, 5vw, 4rem); }

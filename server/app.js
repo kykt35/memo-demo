@@ -14,7 +14,9 @@ export function createApp(db, key) {
   app.use('/api/memos', memoRoutes(db));
   app.get('/api/admin/users', userSummary(db));
   app.use('/api', (_req, res) => res.status(404).json({ error: 'API が見つかりません。' }));
-  app.use(express.static(fileURLToPath(new URL('../client/dist/', import.meta.url))));
+  const clientRoot = fileURLToPath(new URL('../client/dist/', import.meta.url));
+  app.use(express.static(clientRoot));
+  app.get(['/login', '/memos', '/admin'], (_req, res) => res.sendFile('index.html', { root: clientRoot }));
   app.use((error, _req, res, _next) => {
     const status = error.status ?? 500;
     if (status >= 500) console.error(error);

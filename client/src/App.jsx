@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { api } from './api.js';
 import Memos from './Memos.jsx';
 
@@ -32,8 +33,8 @@ function Login({ onLogin, notice }) {
   </main>;
 }
 
-function Workspace({ session, onLogout }) {
-  const [page, setPage] = useState('memos');
+function Workspace({ page, session, onLogout }) {
+  const navigate = useNavigate();
   const [entries, setEntries] = useState(null);
   const [error, setError] = useState('');
   const [revision, refresh] = useState(0);
@@ -51,15 +52,15 @@ function Workspace({ session, onLogout }) {
       .catch(e => { if (!controller.signal.aborted) setError(e.message); });
     return () => controller.abort();
   }, [page, revision, request]);
-  function switchPage(next) {
-    if (next === page) return;
-    setEntries(null); setError(''); setPage(next);
+  function logout() {
+    onLogout(session, '');
+    navigate('/login', { replace: true });
   }
   return <>
     <header><div className="bar"><Brand /><nav aria-label="メイン">
-      <button aria-current={page === 'memos' ? 'page' : undefined} onClick={() => switchPage('memos')}>マイメモ</button>
-      {session.user.role === 'admin' && <button aria-current={page === 'admin' ? 'page' : undefined} onClick={() => switchPage('admin')}>管理画面</button>}
-    </nav><span className="username">{session.user.username}</span><button className="quiet" onClick={() => onLogout(session, '')}>ログアウト</button></div></header>
+      <NavLink to="/memos">マイメモ</NavLink>
+      {session.user.role === 'admin' && <NavLink to="/admin">管理画面</NavLink>}
+    </nav><span className="username">{session.user.username}</span><button className="quiet" onClick={logout}>ログアウト</button></div></header>
     <main className="workspace"><h1>{page === 'memos' ? 'マイメモ' : '管理画面'}</h1>
       {error ? <div role="alert">{error} <button onClick={() => { setError(''); refresh(n => n + 1); }}>再読み込み</button></div> :
         entries === null ? <p role="status">読み込み中…</p> :
@@ -73,10 +74,22 @@ function Workspace({ session, onLogout }) {
 }
 
 export default function App() {
+  const location = useLocation();
   const [{ session, notice }, setAuth] = useState({ session: null, notice: '' });
   const logout = useCallback((source, message) => {
     setAuth(current => current.session === source ? { session: null, notice: message } : current);
   }, []);
-  return session ? <Workspace session={session} onLogout={logout} /> :
-    <Login onLogin={next => setAuth({ session: next, notice: '' })} notice={notice} />;
+  function protectedPage(page) {
+    if (!session) return <Navigate to="/login" replace state={{ from: '/' + page }} />;
+    if (page === 'admin' && session.user.role !== 'admin') return <Navigate to="/memos" replace />;
+    return <Workspace key={page} page={page} session={session} onLogout={logout} />;
+  }
+  const afterLogin = location.state?.from === '/admin' && session?.user.role === 'admin' ? '/admin' : '/memos';
+  return <Routes>
+    <Route path="/" element={<Navigate to={session ? '/memos' : '/login'} replace />} />
+    <Route path="/login" element={session ? <Navigate to={afterLogin} replace /> :
+      <Login onLogin={next => setAuth({ session: next, notice: '' })} notice={notice} />} />
+    <Route path="/memos" element={protectedPage('memos')} />
+    <Route path="/admin" element={protectedPage('admin')} />
+  </Routes>;
 }
