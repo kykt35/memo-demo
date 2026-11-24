@@ -1,0 +1,63 @@
+:root {
+  font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+  color: #233b33;
+  background: #f4f3ec;
+  font-synthesis: none;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 300px; }
+button, input, textarea { font: inherit; }
+button { cursor: pointer; color: inherit; border: 1px solid #b8c1b7; border-radius: 6px; padding: .55rem .9rem; background: #fffef9; }
+button:hover { background: #edf0e8; }
+button:disabled { opacity: .6; cursor: wait; }
+:focus-visible { outline: 3px solid #aa661d; outline-offset: 3px; }
+.primary { background: #24473e; border-color: #24473e; color: white; font-weight: 650; padding: .78rem 1.5rem; }
+.primary:hover { background: #345c50; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, .brand { font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; }
+h1 { font-size: clamp(2rem, 4vw, 3rem); letter-spacing: .025em; margin-bottom: 1.6rem; }
+h2 { font-size: 1.35rem; margin-bottom: 1.35rem; }
+.brand { display: inline-flex; gap: .7rem; align-items: center; font-size: 1.3rem; font-weight: bold; white-space: nowrap; }
+.book-icon { width: 24px; height: 29px; border: 2px solid currentColor; border-radius: 2px 5px 5px 2px; position: relative; }
+.book-icon::before { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; border-left: 1px solid; }
+.book-icon::after { content: ""; position: absolute; top: 7px; right: 3px; width: 9px; border-top: 2px solid; }
+.login-page { min-height: 100svh; display: grid; place-items: center; padding: 1.5rem; background-color: #eaece3;
+  background-image: linear-gradient(#5063520b 1px, transparent 1px), linear-gradient(90deg, #5063520b 1px, transparent 1px); background-size: 32px 32px; }
+.login-sheet { width: min(100%, 420px); background: #fffef8; padding: clamp(1.6rem, 5vw, 3rem);
+  border: 1px solid #c3cabc; border-left: 8px solid #31574a; border-radius: 4px 12px 12px 4px; box-shadow: 4px 5px 0 #d2d7ca, 0 16px 28px #233b3310; }
+.login-sheet .brand { padding-bottom: 1.25rem; margin-bottom: 1.75rem; border-bottom: 1px solid #d6d9ce; display: flex; }
+.login-sheet h1 { font-size: 2rem; }
+form, label { display: grid; gap: .45rem; }
+form { gap: 1.15rem; }
+label { font-size: .88rem; font-weight: 650; }
+input, textarea { width: 100%; color: inherit; background: #fff; border: 1px solid #adb7a9; border-radius: 5px; padding: .72rem; font-weight: normal; font-size: 1rem; }
+textarea { resize: vertical; }
+header { border-bottom: 1px solid #cbd1c3; background: #fcfcf6; }
+.bar, .workspace { max-width: 1080px; margin: auto; padding-inline: clamp(1rem, 4vw, 3rem); }
+.bar { display: flex; align-items: center; gap: 1rem; min-height: 70px; }
+nav { display: flex; gap: .35rem; flex: 1; }
+nav button, .quiet { border-color: transparent; background: transparent; font-size: .88rem; }
+nav [aria-current] { background: #e6ece2; font-weight: bold; }
+.username, time, .count, .empty { color: #596659; }
+.workspace { padding-block: clamp(2rem, 5vw, 4rem); }
+.columns { display: grid; grid-template-columns: minmax(240px, 4fr) minmax(280px, 6fr); gap: 1.5rem; align-items: start; }
+.panel { padding: clamp(1.25rem, 3vw, 2rem); border: 1px solid #cdd1c4; background: #fffef9; border-radius: 10px; }
+.editor { border-top: 4px solid #416453; }
+.count, time { font: .82rem/1.5 system-ui, sans-serif; }
+.count { margin-left: .45rem; }
+article { border-top: 1px solid #d5dacf; padding: 1rem 0; overflow-wrap: anywhere; }
+article h3 { margin-block: .3rem; }
+.body { white-space: pre-wrap; line-height: 1.6; }
+.actions { display: flex; gap: .6rem; }
+article .actions { margin-top: .8rem; }
+.danger, [role=alert] { color: #91382e; }
+table { width: 100%; border-collapse: collapse; }
+td, th { text-align: left; padding: .75rem .4rem; border-bottom: 1px solid #d5dacf; }
+th { font-size: .87rem; }
+td:last-child, th:last-child { text-align: right; }
+@media (max-width: 660px) {
+  .columns { grid-template-columns: 1fr; }
+  .bar { flex-wrap: wrap; padding-block: .65rem; gap: .4rem; }
+  .bar nav { order: 1; flex-basis: 100%; }
+  .bar .username { margin-left: auto; }
+}
