@@ -12,7 +12,7 @@ export function openDatabase(path, passwords) {
         role TEXT NOT NULL CHECK(role IN ('user', 'admin'))
       );
       CREATE TABLE IF NOT EXISTS memos (
-        id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id),
+        id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id),
         title TEXT NOT NULL, body TEXT NOT NULL,
         updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
       );

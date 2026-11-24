@@ -16,7 +16,7 @@ test('login issues a one-hour token and authenticates the database user', async 
   const claims = jwt.verify(token, key);
   assert.equal(claims.exp - claims.iat, 3600);
   await api.get('/probe').set('Authorization', 'Bearer ' + token).expect(200);
-  for (const bad of [null, jwt.sign({ sub: claims.sub }, 'another-key'), jwt.sign({ sub: claims.sub }, key, { expiresIn: -1 })]) {
+  for (const bad of [null, jwt.sign({ sub: claims.sub }, 'another-key', { expiresIn: '1h' }), jwt.sign({ sub: claims.sub }, key, { expiresIn: -1 })]) {
     const req = api.get('/probe');
     if (bad) req.set('Authorization', 'Bearer ' + bad);
     await req.expect(401);

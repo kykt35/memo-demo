@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import App from './App.jsx';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -42,4 +42,20 @@ test('an expired session returns to login', async () => {
   await enter('user', 401);
   expect(await screen.findByText('認証の有効期限が切れました。もう一度ログインしてください。')).toBeTruthy();
   expect(screen.getByLabelText('パスワード')).toBeTruthy();
+});
+
+test('a late save response from a previous login leaves the new session active', async () => {
+  const fetch = await enter('user');
+  await screen.findByText('メモはまだありません。');
+  let finishSave;
+  fetch.mockImplementationOnce(() => new Promise(resolve => { finishSave = resolve; }));
+  fireEvent.change(screen.getByLabelText('タイトル'), { target: { value: 'メモ' } });
+  fireEvent.click(screen.getByRole('button', { name: '保存' }));
+  fireEvent.click(screen.getByRole('button', { name: 'ログアウト' }));
+  fireEvent.change(screen.getByLabelText('ユーザー名'), { target: { value: 'alice' } });
+  fireEvent.change(screen.getByLabelText('パスワード'), { target: { value: 'password' } });
+  fireEvent.click(screen.getByRole('button', { name: 'ログイン' }));
+  await screen.findByText('メモはまだありません。');
+  await act(async () => finishSave(response({ error: 'ログインが必要です。' }, 401)));
+  expect(screen.getByRole('heading', { name: 'マイメモ' })).toBeTruthy();
 });

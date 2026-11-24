@@ -24,6 +24,9 @@ test('users manage only their own memos and admin counts include empty accounts'
   assert.deepEqual((await counts()).map(u => [u.username, u.memo_count]), [['admin', 0], ['alice', 1], ['bob', 0]]);
   await as(api.delete(item), alice).expect(204);
   assert.ok((await counts()).every(u => u.memo_count === 0));
+  const replacement = await as(api.post(list), alice).send({ title: '次のメモ' }).expect(201);
+  assert.notEqual(replacement.body.id, created.body.id);
+  await as(api.delete(item), alice).expect(404);
 });
 
 test('validates title and body on create and patch', async t => {

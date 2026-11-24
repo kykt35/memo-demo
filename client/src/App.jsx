@@ -40,7 +40,7 @@ function Workspace({ session, onLogout }) {
   const request = useCallback(async (path, options) => {
     try { return await api(path, { ...options, token: session.token }); }
     catch (e) {
-      if (e.status === 401) onLogout('認証の有効期限が切れました。もう一度ログインしてください。');
+      if (e.status === 401) onLogout(session, '認証の有効期限が切れました。もう一度ログインしてください。');
       throw e;
     }
   }, [session, onLogout]);
@@ -59,7 +59,7 @@ function Workspace({ session, onLogout }) {
     <header><div className="bar"><Brand /><nav aria-label="メイン">
       <button aria-current={page === 'memos' ? 'page' : undefined} onClick={() => switchPage('memos')}>マイメモ</button>
       {session.user.role === 'admin' && <button aria-current={page === 'admin' ? 'page' : undefined} onClick={() => switchPage('admin')}>管理画面</button>}
-    </nav><span className="username">{session.user.username}</span><button className="quiet" onClick={() => onLogout('')}>ログアウト</button></div></header>
+    </nav><span className="username">{session.user.username}</span><button className="quiet" onClick={() => onLogout(session, '')}>ログアウト</button></div></header>
     <main className="workspace"><h1>{page === 'memos' ? 'マイメモ' : '管理画面'}</h1>
       {error ? <div role="alert">{error} <button onClick={() => { setError(''); refresh(n => n + 1); }}>再読み込み</button></div> :
         entries === null ? <p role="status">読み込み中…</p> :
@@ -73,8 +73,10 @@ function Workspace({ session, onLogout }) {
 }
 
 export default function App() {
-  const [session, setSession] = useState(null);
-  const [notice, setNotice] = useState('');
-  const logout = useCallback(message => { setNotice(message); setSession(null); }, []);
-  return session ? <Workspace session={session} onLogout={logout} /> : <Login onLogin={setSession} notice={notice} />;
+  const [{ session, notice }, setAuth] = useState({ session: null, notice: '' });
+  const logout = useCallback((source, message) => {
+    setAuth(current => current.session === source ? { session: null, notice: message } : current);
+  }, []);
+  return session ? <Workspace session={session} onLogout={logout} /> :
+    <Login onLogin={next => setAuth({ session: next, notice: '' })} notice={notice} />;
 }
