@@ -40,7 +40,13 @@ nav a, .quiet { border-color: transparent; background: transparent; font-size: .
 nav a { color: inherit; padding: .55rem .9rem; border-radius: 6px; text-decoration: none; }
 nav a:hover { background: #edf0e8; }
 nav [aria-current] { background: #e6ece2; font-weight: bold; }
-.username, time, .count, .empty { color: #596659; }
+.account, .person { display: inline-flex; align-items: center; gap: .5rem; overflow-wrap: anywhere; }
+.account { color: inherit; text-decoration: none; }
+.account:hover span:last-child { text-decoration: underline; }
+.avatar { width: 2rem; height: 2rem; flex: none; border-radius: 50%; object-fit: cover; display: inline-grid; place-items: center; color: #24473e; background: #e6ece2; font-weight: bold; }
+.profile { max-width: 32rem; }
+.profile small, time, .count, .empty { color: #596659; }
+.preview .avatar { width: 6rem; height: 6rem; font-size: 2rem; }
 .workspace { padding-block: clamp(2rem, 5vw, 4rem); }
 .columns { display: grid; grid-template-columns: minmax(240px, 4fr) minmax(280px, 6fr); gap: 1.5rem; align-items: start; }
 .panel { padding: clamp(1.25rem, 3vw, 2rem); border: 1px solid #cdd1c4; background: #fffef9; border-radius: 10px; }
@@ -61,5 +67,5 @@ td:last-child, th:last-child { text-align: right; }
   .columns { grid-template-columns: 1fr; }
   .bar { flex-wrap: wrap; padding-block: .65rem; gap: .4rem; }
   .bar nav { order: 1; flex-basis: 100%; }
-  .bar .username { margin-left: auto; }
+  .bar .account { margin-left: auto; }
 }

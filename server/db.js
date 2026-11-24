@@ -17,6 +17,11 @@ export function openDatabase(path, passwords) {
         updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
       );
     `);
+    if (db.prepare('PRAGMA user_version').get().user_version >= 1) {
+      db.exec('COMMIT');
+      return db;
+    }
+    db.exec('ALTER TABLE users ADD COLUMN avatar TEXT');
     const exists = db.prepare('SELECT id FROM users WHERE username = ?');
     const insert = db.prepare('INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)');
     for (const username of ['alice', 'bob', 'admin']) {
@@ -27,7 +32,7 @@ export function openDatabase(path, passwords) {
       const digest = scryptSync(password, salt, 64).toString('hex');
       insert.run(username, salt + ':' + digest, username === 'admin' ? 'admin' : 'user');
     }
-    db.exec('COMMIT');
+    db.exec('PRAGMA user_version = 1; COMMIT');
     return db;
   } catch (error) {
     db.close();

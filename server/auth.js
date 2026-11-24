@@ -20,7 +20,7 @@ export function login(db, key) {
     }
     const payload = { username: user.username, isAdmin: user.role === 'admin' };
     const token = jwt.sign(payload, key, { subject: String(user.id), algorithm: 'HS256', expiresIn: '1h' });
-    res.json({ token, user: { username: user.username, role: user.role } });
+    res.json({ token, user: { username: user.username, role: user.role, avatar: user.avatar } });
   };
 }
 

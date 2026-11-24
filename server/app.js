@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { authenticate, login } from './auth.js';
 import { memoRoutes } from './memos.js';
 import { userSummary } from './admin.js';
+import { profileRoutes } from './profile.js';
 
 export function createApp(db, key) {
   const app = express();
@@ -17,15 +18,16 @@ export function createApp(db, key) {
     next();
   });
   app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
-  app.use(express.json({ limit: '64kb' }));
-  app.post('/api/login', login(db, key));
+  const json = express.json({ limit: '64kb' });
+  app.post('/api/login', json, login(db, key));
   app.use('/api', authenticate(db, key));
-  app.use('/api/memos', memoRoutes(db));
+  app.use('/api/profile', profileRoutes(db));
+  app.use('/api/memos', json, memoRoutes(db));
   app.get('/api/admin/users', userSummary(db));
   app.use('/api', (_req, res) => res.status(404).json({ error: 'API が見つかりません。' }));
   const clientRoot = fileURLToPath(new URL('../client/dist/', import.meta.url));
   app.use(express.static(clientRoot));
-  app.get(['/login', '/memos', '/admin'], (_req, res) => res.sendFile('index.html', { root: clientRoot }));
+  app.get(['/login', '/memos', '/admin', '/profile'], (_req, res) => res.sendFile('index.html', { root: clientRoot }));
   app.use((error, _req, res, _next) => {
     const status = error.status ?? 500;
     if (status >= 500) console.error(error);

@@ -1,6 +1,6 @@
 export function userSummary(db) {
   const summary = db.prepare(`
-    SELECT users.username, users.role, COUNT(memos.id) AS memo_count
+    SELECT users.username, users.role, users.avatar, COUNT(memos.id) AS memo_count
     FROM users LEFT JOIN memos ON memos.user_id = users.id
     GROUP BY users.id ORDER BY users.username
   `);

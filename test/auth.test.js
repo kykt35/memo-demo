@@ -12,7 +12,7 @@ test('login issues a one-hour token and authenticates the database user', async 
   const { api, app, db, login } = fixture(t);
   app.get('/probe', authenticate(db, key), (req, res) => res.json(req.user));
   const { token, user } = await login('alice');
-  assert.deepEqual(user, { username: 'alice', role: 'user' });
+  assert.deepEqual(user, { username: 'alice', role: 'user', avatar: null });
   const claims = jwt.verify(token, key);
   assert.equal(claims.exp - claims.iat, 3600);
   await api.get('/probe').set('Authorization', 'Bearer ' + token).expect(200);
