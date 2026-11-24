@@ -7,6 +7,15 @@ import { userSummary } from './admin.js';
 export function createApp(db, key) {
   const app = express();
   app.disable('x-powered-by');
+  app.use((req, res, next) => {
+    const started = performance.now();
+    const path = req.path;
+    res.once('finish', () => {
+      const elapsed = (performance.now() - started).toFixed(1);
+      console.info(`${new Date().toISOString()} ${req.method} ${path} ${res.statusCode} ${elapsed}ms`);
+    });
+    next();
+  });
   app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
   app.use(express.json({ limit: '64kb' }));
   app.post('/api/login', login(db, key));
