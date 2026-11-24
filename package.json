@@ -1,0 +1,29 @@
+{
+  "name": "lecture-memo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server/start.js",
+    "build": "vite build client",
+    "test:api": "node --test test/*.test.js",
+    "test:ui": "vitest run client/src/App.test.jsx --environment jsdom",
+    "test": "npm run test:api && npm run test:ui"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "vite": "^7.0.0",
+    "vitest": "^3.2.4",
+    "supertest": "^7.1.0",
+    "jsdom": "^26.1.0",
+    "@testing-library/react": "^16.3.0"
+  }
+}
