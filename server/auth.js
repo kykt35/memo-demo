@@ -18,7 +18,8 @@ export function login(db, key) {
     if (!user || !timingSafeEqual(digest, Buffer.from(hash, 'hex'))) {
       return res.status(401).json({ error: 'ユーザー名またはパスワードが違います。' });
     }
-    const token = jwt.sign({}, key, { subject: String(user.id), algorithm: 'HS256', expiresIn: '1h' });
+    const payload = { username: user.username, isAdmin: user.role === 'admin' };
+    const token = jwt.sign(payload, key, { subject: String(user.id), algorithm: 'HS256', expiresIn: '1h' });
     res.json({ token, user: { username: user.username, role: user.role } });
   };
 }

@@ -24,6 +24,16 @@ test('login issues a one-hour token and authenticates the database user', async 
   await api.post('/api/login').send({ username: 'alice', password: 'incorrect' }).expect(401);
 });
 
+test('issued tokens include the account username and boolean admin flag', async t => {
+  const { login } = fixture(t);
+  for (const [username, isAdmin] of [['alice', false], ['bob', false], ['admin', true]]) {
+    const { token } = await login(username);
+    const claims = jwt.verify(token, key);
+    assert.equal(claims.username, username);
+    assert.equal(claims.isAdmin, isAdmin);
+  }
+});
+
 test('reopening the database preserves seeded credentials', t => {
   const dir = mkdtempSync(join(tmpdir(), 'memo-db-'));
   t.after(() => rmSync(dir, { recursive: true }));
