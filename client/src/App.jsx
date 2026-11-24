@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { api } from './api.js';
 import Memos from './Memos.jsx';
+import { readSession, writeSession } from './session.js';
 
 function Brand() {
   return <span className="brand"><span aria-hidden="true" className="book-icon" />メモ帳</span>;
@@ -75,7 +76,8 @@ function Workspace({ page, session, onLogout }) {
 
 export default function App() {
   const location = useLocation();
-  const [{ session, notice }, setAuth] = useState({ session: null, notice: '' });
+  const [{ session, notice }, setAuth] = useState(() => ({ session: readSession(), notice: '' }));
+  useLayoutEffect(() => { writeSession(session); }, [session]);
   const logout = useCallback((source, message) => {
     setAuth(current => current.session === source ? { session: null, notice: message } : current);
   }, []);

@@ -4,8 +4,13 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import App from './App.jsx';
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); window.sessionStorage.clear(); vi.unstubAllGlobals(); });
 const response = (data, status = 200) => new Response(JSON.stringify(data), { status });
+
+function reloadPage() {
+  cleanup();
+  render(<BrowserRouter><App /></BrowserRouter>);
+}
 
 async function enter(role, listStatus = 200, path = '/') {
   const username = role === 'admin' ? 'admin' : 'alice';
@@ -36,6 +41,36 @@ test('a user sees their memo screen and can log out', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'ログアウト' }));
   expect(await screen.findByLabelText('パスワード')).toBeTruthy();
   expect(window.location.pathname).toBe('/login');
+});
+
+test.each([['user', '/memos'], ['admin', '/admin']])('%s keeps the current page after reload', async (role, path) => {
+  const fetch = await enter(role, 200, path);
+  const content = () => role === 'admin' ? screen.findByRole('cell', { name: 'bob' }) : screen.findByText('メモはまだありません。');
+  await content();
+  fetch.mockClear();
+  reloadPage();
+  await content();
+  expect(window.location.pathname).toBe(path);
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual([role === 'admin' ? '/api/admin/users' : '/api/memos']);
+  expect(fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer token');
+  fireEvent.click(screen.getByRole('button', { name: 'ログアウト' }));
+  await screen.findByLabelText('パスワード');
+  window.history.replaceState(null, '', path);
+  reloadPage();
+  await screen.findByLabelText('パスワード');
+  expect(window.location.pathname).toBe('/login');
+});
+
+test('a rejected restored session is cleared before the next reload', async () => {
+  const fetch = await enter('user');
+  await screen.findByText('メモはまだありません。');
+  fetch.mockResolvedValueOnce(response({ error: 'ログインが必要です。' }, 401));
+  reloadPage();
+  await screen.findByText('認証の有効期限が切れました。もう一度ログインしてください。');
+  fetch.mockClear();
+  reloadPage();
+  await screen.findByLabelText('パスワード');
+  expect(fetch).not.toHaveBeenCalled();
 });
 
 test('admin can open the user summary', async () => {
