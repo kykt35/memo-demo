@@ -22,8 +22,10 @@ test('memo attachments are private and follow the memo lifecycle', async t => {
   const { width, height } = await sharp(file.body).metadata();
   assert.deepEqual([width, height], [1600, 800]);
   await api.get(src).expect(401);
+  await api.get(src).set('Authorization', bob).expect(404);
+  const preview = await api.get(src).set('Authorization', admin).expect(200).expect('Content-Type', 'image/webp');
+  assert.deepEqual(preview.body, file.body);
   for (const auth of [bob, admin]) {
-    await api.get(src).set('Authorization', auth).expect(404);
     await api.patch(item).set('Authorization', auth).send({ image: null }).expect(404);
   }
   await api.get('/api/avatars/' + basename(src)).set('Authorization', admin).expect(404);
@@ -106,10 +108,11 @@ test('attachment list contains metadata and detail checks only the selected uplo
     await api.get(url).set('Authorization', alice).expect(403);
   }
   await get(list).expect(200, rows);
-  await get(detail).expect(200, { ...meta, exists: true });
+  await get(detail).expect(200, { ...meta, exists: true, image: upload.body.image });
   unlinkSync(join(storageDirectory, key));
   await get(list).expect(200, rows);
-  await get(detail).expect(200, { ...meta, exists: false });
+  await get(detail).expect(200, { ...meta, exists: false, image: null });
   await api.patch('/api/memos/' + upload.body.id).set('Authorization', alice).send(data).expect(200);
   await get(detail).expect(404);
+  await get(upload.body.image).expect(404);
 });

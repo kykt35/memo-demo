@@ -146,11 +146,18 @@ test('admin opens the attachment list and checks current storage status on each 
   const row = { key: 'memo-example.webp', username: 'alice', title: '講義', image_filename: '板書.png' };
   const list = '/admin/attachments';
   const detail = list + '/' + row.key;
+  const image = '/api/memos/images/' + row.key;
+  class TestURL extends URL {
+    static createObjectURL() { return 'blob:memo-preview'; }
+    static revokeObjectURL() {}
+  }
+  vi.stubGlobal('URL', TestURL);
   let exists = true;
   fetch.mockClear();
   fetch.mockImplementation(async url => {
     if (url === '/api' + list) return response([row]);
-    if (url === '/api' + detail) return response({ ...row, exists });
+    if (url === '/api' + detail) return response({ ...row, exists, image: exists ? image : null });
+    if (url === image) return new Response(new Blob(['preview'], { type: 'image/webp' }));
     throw new Error('unexpected URL ' + url);
   });
   fireEvent.click(screen.getByRole('link', { name: '添付画像一覧' }));
@@ -159,10 +166,14 @@ test('admin opens the attachment list and checks current storage status on each 
   expect(screen.queryByText('保存状況')).toBeNull();
   fireEvent.click(filename);
   await screen.findByText('あり');
+  expect((await screen.findByRole('img', { name: '講義 の添付画像' })).getAttribute('src')).toBe('blob:memo-preview');
+  expect(fetch).toHaveBeenCalledWith(image, expect.objectContaining({ headers: { Authorization: 'Bearer token' } }));
   expect(window.location.pathname).toBe(detail);
   exists = false;
   reloadPage();
   await screen.findByText('ファイルなし');
+  expect(screen.queryByRole('img', { name: '講義 の添付画像' })).toBeNull();
+  expect(fetch.mock.calls.filter(([url]) => url === image)).toHaveLength(1);
   fireEvent.click(screen.getByRole('link', { name: '添付画像一覧' }));
   await screen.findByRole('link', { name: '板書.png' });
   expect(window.location.pathname).toBe(list);

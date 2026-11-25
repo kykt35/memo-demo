@@ -1,25 +1,26 @@
 import React, { useEffect, useState } from 'react';
 
-export function StoredImage({ src, token, fallback, className, alt }) {
-  const [url, setUrl] = useState('');
+export function StoredImage({ src, token, fallback, loading = fallback, className, alt }) {
+  const [url, setUrl] = useState(null);
   useEffect(() => {
     const controller = new AbortController();
     let objectUrl;
     async function load() {
       const res = await fetch(src, { headers: { Authorization: 'Bearer ' + token }, signal: controller.signal });
-      if (!res.ok) return;
+      if (!res.ok) throw new Error('画像を取得できませんでした。');
       const blob = await res.blob();
       if (controller.signal.aborted) return;
       objectUrl = URL.createObjectURL(blob);
       setUrl(objectUrl);
     }
-    load().catch(() => {}); // Keep showing the fallback if the image is unavailable.
+    load().catch(() => { if (!controller.signal.aborted) setUrl(''); });
     return () => {
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [src, token]);
-  return url ? <img className={className} src={url} alt={alt} /> : fallback;
+  if (url === null) return loading;
+  return url ? <img className={className} src={url} alt={alt} onError={() => setUrl('')} /> : fallback;
 }
 
 export function readImage(file) {

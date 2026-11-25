@@ -85,7 +85,7 @@ function Workspace({ page, session, onLogout, onProfileChange }) {
       {error ? <div role="alert">{error} <button onClick={() => { setError(''); refresh(n => n + 1); }}>再読み込み</button></div> :
         entries === null ? <p role="status">読み込み中…</p> :
         page === 'attachments' ? <AttachmentList entries={entries} /> :
-        page === 'attachment' ? <AttachmentDetail entry={entries} /> :
+        page === 'attachment' ? <AttachmentDetail entry={entries} token={session.token} /> :
         page === 'memos' ? <Memos initial={entries} request={request} token={session.token} /> :
         page === 'profile' ? <Profile initial={entries} request={request} token={session.token} onSave={user => {
           setEntries(user); onProfileChange(session, user);
