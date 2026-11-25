@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import path from 'node:path';
 
 const prefix = '/api/avatars/';
 const filePattern = /^avatar-[0-9a-f-]{36}\.webp$/;
@@ -56,13 +57,21 @@ export function avatarStorage(db, directory) {
     return user;
   }
 
-  const permitted = db.prepare('SELECT id FROM users WHERE avatar = ? AND (id = ? OR ? = 1)');
+  const permitted = db.prepare('SELECT id FROM users WHERE avatar = ? AND id = ? OR ? = 1');
   function serve(req, res) {
     const { filename } = req.params;
-    if (!filePattern.test(filename) || !permitted.get(prefix + filename, req.user.id, Number(req.user.role === 'admin'))) {
+    if (!filename || !permitted.get(prefix + filename, req.user.id, Number(req.user.role === 'admin'))) {
+      console.log('404 not found', {filename});
       return res.sendStatus(404);
     }
-    res.sendFile(filename, { root: directory });
+    // console.log(directory + filename);
+    const filePath = path.join(directory, filename)
+    res.sendFile(filePath, { dotfiles: 'deny' }, (err) => {
+      if (err) {
+        console.error('File not found', err);
+        res.sendStatus(404);
+      }
+    });
   }
   return { updateProfile, serve };
 }
