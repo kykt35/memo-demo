@@ -9,16 +9,27 @@ export function adminRoutes(db, storage, memoFiles) {
     FROM users LEFT JOIN memos ON memos.user_id = users.id
     GROUP BY users.id ORDER BY users.username
   `);
-  const attachments = db.prepare(`
+  const attachmentQuery = `
     SELECT memos.id, users.username, memos.title, memos.image_filename, memos.image
     FROM memos JOIN users ON users.id = memos.user_id
-    WHERE memos.image IS NOT NULL ORDER BY users.username, memos.id
-  `);
+    WHERE memos.image IS NOT NULL
+  `;
+  const attachments = db.prepare(attachmentQuery + ' ORDER BY users.username, memos.id');
+  const findAttachment = db.prepare(attachmentQuery + ' AND memos.image = ?');
   router.use((req, res, next) => {
     if (req.user.role !== 'admin') return res.status(403).json({ error: '管理者権限が必要です。' });
     next();
   });
   router.get('/users', (req, res) => res.json(summary.all(req.user.id)));
+  router.get('/attachments', (_req, res) => {
+    res.json(attachments.all().map(({ image, ...memo }) => ({ ...memo, key: image.slice(memoFiles.prefix.length) })));
+  });
+  router.get('/attachments/:key', async (req, res) => {
+    const { key } = req.params;
+    const row = memoFiles.valid(key) && findAttachment.get(memoFiles.prefix + key);
+    if (!row) return res.status(404).json({ error: '添付画像の登録が見つかりません。' });
+    res.json({ username: row.username, title: row.title, image_filename: row.image_filename, exists: await memoFiles.exists(key) });
+  });
   router.get('/attachment-status', async (_req, res) => {
     const rows = attachments.all();
     if (!rows.length) return res.json([]);

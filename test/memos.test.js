@@ -104,3 +104,30 @@ test('admin attachment status checks the stored file on every request', async t 
   unlinkSync(join(storageDirectory, basename(upload.body.image)));
   await check().expect(200, [{ ...row, exists: false }]);
 });
+
+test('attachment list contains metadata and detail checks only the selected upload', async t => {
+  const { api, login, storageDirectory } = fixture(t);
+  const admin = 'Bearer ' + (await login('admin')).token;
+  const alice = 'Bearer ' + (await login('alice')).token;
+  const list = '/api/admin/attachments';
+  const get = url => api.get(url).set('Authorization', admin);
+  await get(list).expect(200, []);
+  const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: 'green' } }).png().toBuffer();
+  const data = { title: '講義', image: 'data:image/png;base64,' + png.toString('base64'), image_filename: '板書.png' };
+  const upload = await api.post('/api/memos').set('Authorization', alice).send(data).expect(201);
+  const key = basename(upload.body.image);
+  const meta = { username: 'alice', title: data.title, image_filename: data.image_filename };
+  const rows = [{ ...meta, id: upload.body.id, key }];
+  const detail = list + '/' + key;
+  for (const url of [list, detail]) {
+    await api.get(url).expect(401);
+    await api.get(url).set('Authorization', alice).expect(403);
+  }
+  await get(list).expect(200, rows);
+  await get(detail).expect(200, { ...meta, exists: true });
+  unlinkSync(join(storageDirectory, key));
+  await get(list).expect(200, rows);
+  await get(detail).expect(200, { ...meta, exists: false });
+  await api.patch('/api/memos/' + upload.body.id).set('Authorization', alice).send(data).expect(200);
+  await get(detail).expect(404);
+});

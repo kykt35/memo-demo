@@ -32,7 +32,7 @@ export function createApp(db, key, storageDirectory = fileURLToPath(new URL('../
   app.use('/api', (_req, res) => res.status(404).json({ error: 'API が見つかりません。' }));
   const clientRoot = fileURLToPath(new URL('../client/dist/', import.meta.url));
   app.use(express.static(clientRoot));
-  app.get(['/login', '/memos', '/admin', '/profile'], (_req, res) => res.sendFile('index.html', { root: clientRoot }));
+  app.get(['/login', '/memos', '/admin', '/admin/attachments', '/admin/attachments/:key', '/profile'], (_req, res) => res.sendFile('index.html', { root: clientRoot }));
   app.use((error, _req, res, _next) => {
     const status = error.status ?? 500;
     if (status >= 500) console.error(error);

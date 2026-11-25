@@ -140,18 +140,36 @@ test('a late save response from a previous login leaves the new session active',
   expect(screen.getByRole('heading', { name: 'マイメモ' })).toBeTruthy();
 });
 
-test('admin can check memo attachments and refresh their status', async () => {
+test('admin opens the attachment list and checks current storage status on each detail visit', async () => {
   const fetch = await enter('admin', 200, '/admin');
-  const button = await screen.findByRole('button', { name: '添付画像を確認' });
-  const row = { id: 1, username: 'alice', title: '講義', image_filename: '板書.png', exists: true };
-  fetch.mockResolvedValueOnce(response([row]));
-  fireEvent.click(button);
-  await screen.findByRole('cell', { name: 'あり' });
-  expect(screen.getByRole('cell', { name: '板書.png' })).toBeTruthy();
-  expect(fetch).toHaveBeenCalledWith('/api/admin/attachment-status', expect.objectContaining({
-    headers: expect.objectContaining({ Authorization: 'Bearer token' })
-  }));
-  fetch.mockResolvedValueOnce(response([{ ...row, exists: false }]));
-  fireEvent.click(button);
-  await screen.findByRole('cell', { name: 'ファイルなし' });
+  await screen.findByRole('cell', { name: 'bob' });
+  const row = { key: 'memo-example.webp', username: 'alice', title: '講義', image_filename: '板書.png' };
+  const list = '/admin/attachments';
+  const detail = list + '/' + row.key;
+  let exists = true;
+  fetch.mockClear();
+  fetch.mockImplementation(async url => {
+    if (url === '/api' + list) return response([row]);
+    if (url === '/api' + detail) return response({ ...row, exists });
+    throw new Error('unexpected URL ' + url);
+  });
+  fireEvent.click(screen.getByRole('link', { name: '添付画像一覧' }));
+  const filename = await screen.findByRole('link', { name: '板書.png' });
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api' + list]);
+  expect(screen.queryByText('保存状況')).toBeNull();
+  fireEvent.click(filename);
+  await screen.findByText('あり');
+  expect(window.location.pathname).toBe(detail);
+  exists = false;
+  reloadPage();
+  await screen.findByText('ファイルなし');
+  fireEvent.click(screen.getByRole('link', { name: '添付画像一覧' }));
+  await screen.findByRole('link', { name: '板書.png' });
+  expect(window.location.pathname).toBe(list);
+});
+
+test('a regular user cannot open an attachment detail URL', async () => {
+  const fetch = await enter('user', 200, '/admin/attachments/memo-example.webp');
+  await screen.findByText('メモはまだありません。');
+  expect(fetch.mock.calls.some(([path]) => path.startsWith('/api/admin/'))).toBe(false);
 });

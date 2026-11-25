@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
-import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router';
+import { Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams, matchPath } from 'react-router';
 import { api } from './api.js';
 import Memos from './Memos.jsx';
 import AdminUsers from './AdminUsers.jsx';
+import { AttachmentList, AttachmentDetail } from './Attachments.jsx';
 import Profile, { Avatar } from './Profile.jsx';
 import { readSession, writeSession } from './session.js';
 
@@ -38,12 +39,16 @@ function Login({ onLogin, notice }) {
 
 const pages = {
   memos: { title: 'マイメモ', api: 'memos' },
-  admin: { title: '管理画面', api: 'admin/users' },
+  admin: { title: '管理画面', api: 'admin/users', adminOnly: true },
+  attachments: { title: '添付画像一覧', api: 'admin/attachments', adminOnly: true },
+  attachment: { title: '添付画像の詳細', api: 'admin/attachments', adminOnly: true },
   profile: { title: 'プロフィール', api: 'profile' }
 };
 
 function Workspace({ page, session, onLogout, onProfileChange }) {
   const navigate = useNavigate();
+  const { key } = useParams();
+  const endpoint = page === 'attachment' ? pages.attachment.api + '/' + encodeURIComponent(key) : pages[page].api;
   const [entries, setEntries] = useState(null);
   const [error, setError] = useState('');
   const [revision, refresh] = useState(0);
@@ -56,11 +61,11 @@ function Workspace({ page, session, onLogout, onProfileChange }) {
   }, [session, onLogout]);
   useEffect(() => {
     const controller = new AbortController();
-    request(pages[page].api, { signal: controller.signal })
+    request(endpoint, { signal: controller.signal })
       .then(rows => { if (!controller.signal.aborted) setEntries(rows); })
       .catch(e => { if (!controller.signal.aborted) setError(e.message); });
     return () => controller.abort();
-  }, [page, revision, request]);
+  }, [endpoint, revision, request]);
   function logout() {
     onLogout(session, '');
     navigate('/login', { replace: true });
@@ -73,8 +78,14 @@ function Workspace({ page, session, onLogout, onProfileChange }) {
       <Avatar username={session.user.username} src={session.user.avatar} token={session.token} /><span>{session.user.username}</span>
     </NavLink><button className="quiet" onClick={logout}>ログアウト</button></div></header>
     <main className="workspace"><h1>{pages[page].title}</h1>
+      {pages[page].adminOnly && <nav className="admin-nav" aria-label="管理メニュー">
+        <NavLink end to="/admin">ユーザー一覧</NavLink>
+        <NavLink to="/admin/attachments">添付画像一覧</NavLink>
+      </nav>}
       {error ? <div role="alert">{error} <button onClick={() => { setError(''); refresh(n => n + 1); }}>再読み込み</button></div> :
         entries === null ? <p role="status">読み込み中…</p> :
+        page === 'attachments' ? <AttachmentList entries={entries} /> :
+        page === 'attachment' ? <AttachmentDetail entry={entries} /> :
         page === 'memos' ? <Memos initial={entries} request={request} token={session.token} /> :
         page === 'profile' ? <Profile initial={entries} request={request} token={session.token} onSave={user => {
           setEntries(user); onProfileChange(session, user);
@@ -99,19 +110,23 @@ export default function App() {
     setAuth(current => current.session === source ? { ...current, session: { ...source, user } } : current);
   }
   function protectedPage(page) {
-    if (!session) return <Navigate to="/login" replace state={{ from: '/' + page }} />;
-    if (page === 'admin' && session.user.role !== 'admin') return <Navigate to="/memos" replace />;
-    return <Workspace key={page} page={page} session={session} onLogout={logout} onProfileChange={updateProfile} />;
+    if (!session) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+    if (pages[page].adminOnly && session.user.role !== 'admin') return <Navigate to="/memos" replace />;
+    return <Workspace key={location.pathname} page={page} session={session} onLogout={logout} onProfileChange={updateProfile} />;
   }
   let afterLogin = '/memos';
   if (location.state?.from === '/profile') afterLogin = '/profile';
-  if (location.state?.from === '/admin' && session?.user.role === 'admin') afterLogin = '/admin';
+  const from = location.state?.from;
+  if (session?.user.role === 'admin' && typeof from === 'string' &&
+      (from === '/admin' || matchPath('/admin/attachments/:key?', from))) afterLogin = from;
   return <Routes>
     <Route path="/" element={<Navigate to={session ? '/memos' : '/login'} replace />} />
     <Route path="/login" element={session ? <Navigate to={afterLogin} replace /> :
       <Login onLogin={next => setAuth({ session: next, notice: '' })} notice={notice} />} />
     <Route path="/memos" element={protectedPage('memos')} />
     <Route path="/admin" element={protectedPage('admin')} />
+    <Route path="/admin/attachments" element={protectedPage('attachments')} />
+    <Route path="/admin/attachments/:key" element={protectedPage('attachment')} />
     <Route path="/profile" element={protectedPage('profile')} />
   </Routes>;
 }
