@@ -1,21 +1,40 @@
 import React, { useState } from 'react';
+import { StoredImage, readImage, validImageFile, useImagePreview } from './images.jsx';
 
 const empty = { title: '', body: '' };
 const dateFormat = new Intl.DateTimeFormat('ja-JP', { dateStyle: 'medium', timeStyle: 'short' });
-export default function Memos({ initial, request }) {
+function Attachment({ src, token, title }) {
+  if (!src?.startsWith('/api/memos/images/')) return null;
+  return <StoredImage key={src} src={src} token={token} alt={title + ' の添付画像'}
+    className="memo-image" fallback={<small>添付画像</small>} />;
+}
+
+export default function Memos({ initial, request, token }) {
   const [rows, setRows] = useState(initial);
   const [id, setId] = useState(null);
   const [draft, setDraft] = useState(empty);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  function reset() { setId(null); setDraft(empty); }
+  const [file, setFile] = useState(undefined);
+  const preview = useImagePreview(file);
+  const currentImage = rows.find(row => row.id === id)?.image;
+  function reset() { setId(null); setDraft(empty); setFile(undefined); }
+  function selectImage(event) {
+    const selected = event.target.files[0];
+    event.target.value = '';
+    if (!selected) return;
+    if (!validImageFile(selected)) { setError('2 MiB 以下の JPEG・PNG・WebP 画像を選んでください。'); return; }
+    setError(''); setFile(selected);
+  }
   async function save(event) {
     event.preventDefault();
     setError('');
     if (!draft.title.trim()) { setError('タイトルを入力してください。'); return; }
     setBusy(true);
     try {
-      const saved = await request(id ? 'memos/' + id : 'memos', { method: id ? 'PATCH' : 'POST', data: draft });
+      const data = { ...draft };
+      if (file !== undefined) data.image = file ? await readImage(file) : null;
+      const saved = await request(id ? 'memos/' + id : 'memos', { method: id ? 'PATCH' : 'POST', data });
       setRows(current => [saved, ...current.filter(row => row.id !== saved.id)]
         .sort((a, b) => b.updated_at.localeCompare(a.updated_at) || b.id - a.id));
       reset();
@@ -33,7 +52,7 @@ export default function Memos({ initial, request }) {
     finally { setBusy(false); }
   }
   function edit(row) {
-    setError(''); setId(row.id); setDraft({ title: row.title, body: row.body });
+    setError(''); setId(row.id); setFile(undefined); setDraft({ title: row.title, body: row.body });
     document.getElementById('memo-title')?.focus();
   }
   return <div className="columns">
@@ -43,6 +62,13 @@ export default function Memos({ initial, request }) {
           onChange={e => setDraft({ ...draft, title: e.target.value })} /></label>
         <label>本文<textarea rows={6} value={draft.body} maxLength={5000} disabled={busy}
           onChange={e => setDraft({ ...draft, body: e.target.value })} /></label>
+        <label>添付画像<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={selectImage} /></label>
+        <small>JPEG・PNG・WebP、2 MiB までの画像を1枚添付できます。</small>
+        {preview && <img className="memo-image" src={preview} alt="添付予定の画像" />}
+        {file === undefined && <Attachment src={currentImage} token={token} title={draft.title} />}
+        {(file || (file === undefined && currentImage)) && <button type="button" disabled={busy} onClick={() => {
+          setFile(null); setError('');
+        }}>画像を外す</button>}
         {error && <p role="alert">{error}</p>}
         <div className="actions"><button className="primary" disabled={busy}>保存</button>
           {id && <button type="button" disabled={busy} onClick={() => { setError(''); reset(); }}>キャンセル</button>}
@@ -54,6 +80,7 @@ export default function Memos({ initial, request }) {
       {rows.map(row => <article key={row.id}>
         <time dateTime={row.updated_at}>{dateFormat.format(new Date(row.updated_at))}</time>
         <h3>{row.title}</h3>{row.body && <p className="body">{row.body}</p>}
+        <Attachment src={row.image} token={token} title={row.title} />
         <div className="actions"><button disabled={busy} onClick={() => edit(row)}>編集</button>
           <button className="danger" disabled={busy} onClick={() => remove(row)}>削除</button></div>
       </article>)}

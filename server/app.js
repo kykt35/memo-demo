@@ -25,7 +25,7 @@ export function createApp(db, key, storageDirectory = fileURLToPath(new URL('../
   app.use('/api', authenticate(db, key));
   app.get('/api/avatars/:filename', storage.serve);
   app.use('/api/profile', profileRoutes(db, storage));
-  app.use('/api/memos', json, memoRoutes(db));
+  app.use('/api/memos', express.json({ limit: '3mb' }), memoRoutes(db, storageDirectory));
   app.use('/api/admin', adminRoutes(db, storage));
   app.use('/api', (_req, res) => res.status(404).json({ error: 'API が見つかりません。' }));
   const clientRoot = fileURLToPath(new URL('../client/dist/', import.meta.url));

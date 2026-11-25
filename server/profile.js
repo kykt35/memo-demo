@@ -1,19 +1,5 @@
 import express from 'express';
-import sharp from 'sharp';
-
-const maxBytes = 2 * 1024 * 1024;
-const invalidImage = '2 MiB 以下の JPEG・PNG・WebP 画像を選んでください。';
-
-async function thumbnail(value) {
-  if (typeof value !== 'string') throw new Error(invalidImage);
-  const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
-  if (!match) throw new Error(invalidImage);
-  const input = Buffer.from(match[2], 'base64');
-  if (input.length > maxBytes) throw new Error(invalidImage);
-  const image = sharp(input, { limitInputPixels: 25_000_000 });
-  if ((await image.metadata()).format !== match[1]) throw new Error(invalidImage);
-  return image.rotate().resize(128, 128, { fit: 'cover' }).webp().toBuffer();
-}
+import { encodeImage, invalidImage } from './images.js';
 
 export function profileRoutes(db, storage) {
   const router = express.Router({ mergeParams: true });
@@ -41,7 +27,7 @@ export function profileRoutes(db, storage) {
     }
     let avatar = null;
     if (hasAvatar && data.avatar !== null) {
-      try { avatar = await thumbnail(data.avatar); }
+      try { avatar = await encodeImage(data.avatar, { width: 128, height: 128, fit: 'cover' }); }
       catch { return res.status(400).json({ error: invalidImage }); }
     }
     try {

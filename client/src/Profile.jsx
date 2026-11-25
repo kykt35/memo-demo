@@ -1,63 +1,27 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 
-function StoredAvatar({ src, token, fallback }) {
-  const [url, setUrl] = useState('');
-  useEffect(() => {
-    const controller = new AbortController();
-    let objectUrl;
-    async function load() {
-      const res = await fetch(src, { headers: { Authorization: 'Bearer ' + token }, signal: controller.signal });
-      if (!res.ok) return;
-      const blob = await res.blob();
-      if (controller.signal.aborted) return;
-      objectUrl = URL.createObjectURL(blob);
-      setUrl(objectUrl);
-    }
-    load().catch(() => {}); // Keep showing the initial if the image is unavailable.
-    return () => {
-      controller.abort();
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [src, token]);
-  return url ? <img className="avatar" src={url} alt="" /> : fallback;
-}
+import { StoredImage, readImage, validImageFile, useImagePreview } from './images.jsx';
 
 export function Avatar({ username, src, token }) {
   const fallback = <span className="avatar" aria-hidden="true">{Array.from(username)[0]?.toUpperCase()}</span>;
-  if (src?.startsWith('/api/avatars/')) return <StoredAvatar key={src} src={src} token={token} fallback={fallback} />;
+  if (src?.startsWith('/api/avatars/')) return <StoredImage className="avatar" alt="" key={src} src={src} token={token} fallback={fallback} />;
   return src?.startsWith('blob:') ? <img className="avatar" src={src} alt="" /> : fallback;
-}
-
-function readImage(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error('画像を読み込めませんでした。'));
-    reader.readAsDataURL(file);
-  });
 }
 
 export default function Profile({ initial, request, onSave, token, endpoint = 'profile', onCancel }) {
   const [username, setUsername] = useState(initial.username);
   // undefined keeps the current image; null removes it.
   const [file, setFile] = useState(undefined);
-  const [preview, setPreview] = useState('');
+  const preview = useImagePreview(file);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  useEffect(() => {
-    if (!file) return;
-    const url = URL.createObjectURL(file);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
-
   function selectImage(event) {
     const selected = event.target.files[0];
     event.target.value = '';
     if (!selected) return;
     setNotice('');
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(selected.type) || selected.size > 2 * 1024 * 1024) {
+    if (!validImageFile(selected)) {
       setError('2 MiB 以下の JPEG・PNG・WebP 画像を選んでください。');
       return;
     }

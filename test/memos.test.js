@@ -1,6 +1,43 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
+import { basename } from 'node:path';
+import sharp from 'sharp';
 import { fixture } from './fixture.js';
+
+test('memo attachments are private and follow the memo lifecycle', async t => {
+  const { api, login, storageDirectory } = fixture(t);
+  const alice = 'Bearer ' + (await login('alice')).token;
+  const bob = 'Bearer ' + (await login('bob')).token;
+  const admin = 'Bearer ' + (await login('admin')).token;
+  const png = await sharp({ create: { width: 1800, height: 900, channels: 3, background: 'green' } }).png().toBuffer();
+  const image = 'data:image/png;base64,' + png.toString('base64');
+  const created = await api.post('/api/memos').set('Authorization', alice).send({ title: '写真', image }).expect(201);
+  const item = '/api/memos/' + created.body.id;
+  const patch = data => api.patch(item).set('Authorization', alice).send(data);
+  const src = created.body.image;
+  const file = await api.get(src).set('Authorization', alice).expect('Content-Type', 'image/webp').expect(200);
+  const { width, height } = await sharp(file.body).metadata();
+  assert.deepEqual([width, height], [1600, 800]);
+  await api.get(src).expect(401);
+  for (const auth of [bob, admin]) {
+    await api.get(src).set('Authorization', auth).expect(404);
+    await api.patch(item).set('Authorization', auth).send({ image: null }).expect(404);
+  }
+  await api.get('/api/avatars/' + basename(src)).set('Authorization', admin).expect(404);
+  assert.equal((await patch({ title: '編集' }).expect(200)).body.image, src);
+  await patch({ image: 'data:image/png;base64,YWJj' }).expect(400);
+  assert.equal((await api.get('/api/memos').set('Authorization', alice)).body[0].image, src);
+  const replaced = await patch({ image }).expect(200);
+  assert.notEqual(replaced.body.image, src);
+  assert.deepEqual(readdirSync(storageDirectory), [basename(replaced.body.image)]);
+  await api.get(src).set('Authorization', alice).expect(404);
+  assert.equal((await patch({ image: null }).expect(200)).body.image, null);
+  assert.deepEqual(readdirSync(storageDirectory), []);
+  await patch({ image }).expect(200);
+  await api.delete(item).set('Authorization', alice).expect(204);
+  assert.deepEqual(readdirSync(storageDirectory), []);
+});
 
 test('users manage only their own memos and admin counts include empty accounts', async t => {
   const { api, login } = fixture(t);

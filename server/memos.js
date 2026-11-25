@@ -1,42 +1,91 @@
 import { Router } from 'express';
+import { encodeImage, invalidImage } from './images.js';
+import { imageFiles } from './image-files.js';
 
-const columns = 'id, title, body, updated_at';
+const columns = 'id, title, body, image, updated_at';
+const prefix = '/api/memos/images/';
 const missing = res => res.status(404).json({ error: 'メモが見つかりません。' });
 
-function fields(input, current = { body: '' }) {
-  if (!input || (!Object.hasOwn(input, 'title') && !Object.hasOwn(input, 'body'))) return null;
-  const title = Object.hasOwn(input, 'title') ? input.title : current.title;
-  const body = Object.hasOwn(input, 'body') ? input.body : current.body;
-  if (typeof title !== 'string' || typeof body !== 'string') return null;
-  const trimmed = title.trim();
-  if (!trimmed || trimmed.length > 100 || body.length > 5000) return null;
-  return { title: trimmed, body };
+function fields(input, creating) {
+  if (!input || !['title', 'body', 'image'].some(key => Object.hasOwn(input, key))) return null;
+  let title = null;
+  if (creating || Object.hasOwn(input, 'title')) {
+    if (typeof input.title !== 'string') return null;
+    title = input.title.trim();
+    if (!title || title.length > 100) return null;
+  }
+  if (Object.hasOwn(input, 'body') && (typeof input.body !== 'string' || input.body.length > 5000)) return null;
+  return { title, body: input.body ?? null };
 }
 
-export function memoRoutes(db) {
+export function memoRoutes(db, directory) {
   const router = Router();
+  const files = imageFiles(directory, 'memo', prefix);
   const list = db.prepare(`SELECT ${columns} FROM memos WHERE user_id = ? ORDER BY updated_at DESC, id DESC`);
-  const find = db.prepare(`SELECT ${columns} FROM memos WHERE id = ? AND user_id = ?`);
-  const create = db.prepare(`INSERT INTO memos (title, body, user_id) VALUES (?, ?, ?) RETURNING ${columns}`);
-  const update = db.prepare(`UPDATE memos SET title = ?, body = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+  const find = db.prepare('SELECT image FROM memos WHERE id = ? AND user_id = ?');
+  const ownsImage = db.prepare('SELECT 1 FROM memos WHERE image = ? AND user_id = ?');
+  const create = db.prepare(`INSERT INTO memos (title, body, image, user_id) VALUES (?, ?, ?, ?) RETURNING ${columns}`);
+  const update = db.prepare(`UPDATE memos SET title = COALESCE(?, title), body = COALESCE(?, body),
+    image = CASE WHEN ? THEN ? ELSE image END, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
     WHERE id = ? AND user_id = ? RETURNING ${columns}`);
-  const remove = db.prepare('DELETE FROM memos WHERE id = ? AND user_id = ?');
-  const invalid = res => res.status(400).json({ error: 'タイトルは1〜100文字、本文は5,000文字以内で入力してください。' });
+  const remove = db.prepare('DELETE FROM memos WHERE id = ? AND user_id = ? RETURNING image');
+
   router.get('/', (req, res) => res.json(list.all(req.user.id)));
-  router.post('/', (req, res) => {
-    const values = fields(req.body);
-    if (!values) return invalid(res);
-    res.status(201).json(create.get(values.title, values.body, req.user.id));
+  router.get('/images/:filename', (req, res) => {
+    const { filename } = req.params;
+    if (!files.valid(filename) || !ownsImage.get(prefix + filename, req.user.id)) return res.sendStatus(404);
+    res.sendFile(filename, { root: directory, dotfiles: 'deny' });
   });
-  router.patch('/:id', (req, res) => {
-    const memo = find.get(req.params.id, req.user.id);
-    if (!memo) return missing(res);
-    const values = fields(req.body, memo);
-    if (!values) return invalid(res);
-    res.json(update.get(values.title, values.body, memo.id, req.user.id));
-  });
+
+  async function save(req, res) {
+    const creating = req.method === 'POST';
+    const owner = req.user.id;
+    if (!creating && !find.get(req.params.id, owner)) return missing(res);
+    const values = fields(req.body, creating);
+    if (!values) return res.status(400).json({ error: 'タイトルは1〜100文字、本文は5,000文字以内で入力してください。' });
+    const hasImage = Object.hasOwn(req.body, 'image');
+    let image = null;
+    if (hasImage && req.body.image !== null) {
+      let bytes;
+      try {
+        bytes = await encodeImage(req.body.image, { width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true });
+      } catch {
+        return res.status(400).json({ error: invalidImage });
+      }
+      image = files.write(bytes);
+    }
+    let saved, previous;
+    try {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        if (creating) {
+          saved = create.get(values.title, values.body ?? '', image, owner);
+        } else {
+          previous = find.get(req.params.id, owner);
+          saved = update.get(values.title, values.body, Number(hasImage), image, req.params.id, owner);
+        }
+        db.exec('COMMIT');
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    } catch (error) {
+      files.remove(image);
+      throw error;
+    }
+    if (!saved) {
+      files.remove(image);
+      return missing(res);
+    }
+    if (hasImage) files.remove(previous?.image);
+    res.status(creating ? 201 : 200).json(saved);
+  }
+  router.post('/', save);
+  router.patch('/:id', save);
   router.delete('/:id', (req, res) => {
-    if (!remove.run(req.params.id, req.user.id).changes) return missing(res);
+    const deleted = remove.get(req.params.id, req.user.id);
+    if (!deleted) return missing(res);
+    files.remove(deleted.image);
     res.sendStatus(204);
   });
   return router;
