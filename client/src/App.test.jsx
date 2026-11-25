@@ -139,3 +139,19 @@ test('a late save response from a previous login leaves the new session active',
   await act(async () => finishSave(response({ error: 'ログインが必要です。' }, 401)));
   expect(screen.getByRole('heading', { name: 'マイメモ' })).toBeTruthy();
 });
+
+test('admin can check memo attachments and refresh their status', async () => {
+  const fetch = await enter('admin', 200, '/admin');
+  const button = await screen.findByRole('button', { name: '添付画像を確認' });
+  const row = { id: 1, username: 'alice', title: '講義', image_filename: '板書.png', exists: true };
+  fetch.mockResolvedValueOnce(response([row]));
+  fireEvent.click(button);
+  await screen.findByRole('cell', { name: 'あり' });
+  expect(screen.getByRole('cell', { name: '板書.png' })).toBeTruthy();
+  expect(fetch).toHaveBeenCalledWith('/api/admin/attachment-status', expect.objectContaining({
+    headers: expect.objectContaining({ Authorization: 'Bearer token' })
+  }));
+  fetch.mockResolvedValueOnce(response([{ ...row, exists: false }]));
+  fireEvent.click(button);
+  await screen.findByRole('cell', { name: 'ファイルなし' });
+});

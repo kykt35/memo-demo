@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 export function imageFiles(directory, kind, prefix) {
@@ -29,5 +30,15 @@ export function imageFiles(directory, kind, prefix) {
     return url;
   }
 
-  return { valid, write, remove };
+  async function storedUrls() {
+    let entries;
+    try { entries = await readdir(directory, { withFileTypes: true }); }
+    catch (error) {
+      if (error.code === 'ENOENT') return new Set();
+      throw error;
+    }
+    return new Set(entries.filter(entry => entry.isFile() && valid(entry.name)).map(entry => prefix + entry.name));
+  }
+
+  return { prefix, valid, write, remove, storedUrls };
 }

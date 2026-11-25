@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import AttachmentCheck from './AttachmentCheck.jsx';
 import Profile, { Avatar } from './Profile.jsx';
 
 export default function AdminUsers({ users, request, token, onSave }) {
@@ -15,7 +16,7 @@ export default function AdminUsers({ users, request, token, onSave }) {
         setNotice(updated.username + ' のプロフィールを保存しました。');
       }} />
   </>;
-  return <section className="panel"><h2>ユーザー一覧</h2>
+  return <><section className="panel"><h2>ユーザー一覧</h2>
     {notice && <p role="status">{notice}</p>}
     <table><thead><tr><th>ユーザー名</th><th>権限</th><th>メモ件数</th><th>操作</th></tr></thead>
       <tbody>{users.map(user => <tr key={user.id}>
@@ -24,5 +25,7 @@ export default function AdminUsers({ users, request, token, onSave }) {
         <td><button aria-label={user.username + ' を編集'} onClick={() => { setNotice(''); select(user.id); }}>編集</button></td>
       </tr>)}</tbody>
     </table>
-  </section>;
+  </section>
+    <AttachmentCheck request={request} />
+  </>;
 }

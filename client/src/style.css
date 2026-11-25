@@ -72,3 +72,5 @@ td:last-child, th:last-child { text-align: right; }
   .bar nav { order: 1; flex-basis: 100%; }
   .bar .account { margin-left: auto; }
 }
+.attachment-check { margin-top: 1.5rem; overflow-wrap: anywhere; }
+.attachment-check p { margin-block: .75rem; }

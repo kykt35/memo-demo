@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
-import { basename } from 'node:path';
+import { readdirSync, unlinkSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import sharp from 'sharp';
 import { fixture } from './fixture.js';
 
@@ -84,4 +84,23 @@ test('validates title and body on create and patch', async t => {
     await post(payload).expect(400);
     await api.patch('/api/memos/' + valid.body.id).set('Authorization', auth).send(payload).expect(400);
   }
+});
+
+test('admin attachment status checks the stored file on every request', async t => {
+  const { api, login, storageDirectory } = fixture(t);
+  const admin = 'Bearer ' + (await login('admin')).token;
+  const alice = 'Bearer ' + (await login('alice')).token;
+  const endpoint = '/api/admin/attachment-status';
+  const check = () => api.get(endpoint).set('Authorization', admin);
+  await api.get(endpoint).expect(401);
+  await api.get(endpoint).set('Authorization', alice).expect(403);
+  const post = data => api.post('/api/memos').set('Authorization', alice).send(data).expect(201);
+  await post({ title: '本文のみ' });
+  await check().expect(200, []);
+  const png = await sharp({ create: { width: 5, height: 5, channels: 3, background: 'red' } }).png().toBuffer();
+  const upload = await post({ title: '講義', image: 'data:image/png;base64,' + png.toString('base64'), image_filename: '板書.png' });
+  const row = { id: upload.body.id, username: 'alice', title: '講義', image_filename: '板書.png' };
+  await check().expect(200, [{ ...row, exists: true }]);
+  unlinkSync(join(storageDirectory, basename(upload.body.image)));
+  await check().expect(200, [{ ...row, exists: false }]);
 });
