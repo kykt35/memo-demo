@@ -12,7 +12,9 @@ test('memo attachments are private and follow the memo lifecycle', async t => {
   const admin = 'Bearer ' + (await login('admin')).token;
   const png = await sharp({ create: { width: 1800, height: 900, channels: 3, background: 'green' } }).png().toBuffer();
   const image = 'data:image/png;base64,' + png.toString('base64');
-  const created = await api.post('/api/memos').set('Authorization', alice).send({ title: '写真', image }).expect(201);
+  const filename = '講義 資料 (1).PNG';
+  const created = await api.post('/api/memos').set('Authorization', alice).send({ title: '写真', image, image_filename: filename }).expect(201);
+  assert.equal(created.body.image_filename, filename);
   const item = '/api/memos/' + created.body.id;
   const patch = data => api.patch(item).set('Authorization', alice).send(data);
   const src = created.body.image;
@@ -25,14 +27,19 @@ test('memo attachments are private and follow the memo lifecycle', async t => {
     await api.patch(item).set('Authorization', auth).send({ image: null }).expect(404);
   }
   await api.get('/api/avatars/' + basename(src)).set('Authorization', admin).expect(404);
-  assert.equal((await patch({ title: '編集' }).expect(200)).body.image, src);
+  const edited = await patch({ title: '編集' }).expect(200);
+  assert.equal(edited.body.image, src);
+  assert.equal(edited.body.image_filename, filename);
   await patch({ image: 'data:image/png;base64,YWJj' }).expect(400);
   assert.equal((await api.get('/api/memos').set('Authorization', alice)).body[0].image, src);
-  const replaced = await patch({ image }).expect(200);
+  const replaced = await patch({ image, image_filename: '差し替え.png' }).expect(200);
+  assert.equal((await api.get('/api/memos').set('Authorization', alice)).body[0].image_filename, '差し替え.png');
   assert.notEqual(replaced.body.image, src);
   assert.deepEqual(readdirSync(storageDirectory), [basename(replaced.body.image)]);
   await api.get(src).set('Authorization', alice).expect(404);
-  assert.equal((await patch({ image: null }).expect(200)).body.image, null);
+  const cleared = await patch({ image: null }).expect(200);
+  assert.equal(cleared.body.image, null);
+  assert.equal(cleared.body.image_filename, null);
   assert.deepEqual(readdirSync(storageDirectory), []);
   await patch({ image }).expect(200);
   await api.delete(item).set('Authorization', alice).expect(204);

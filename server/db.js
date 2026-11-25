@@ -13,12 +13,15 @@ export function openDatabase(path, passwords) {
       );
       CREATE TABLE IF NOT EXISTS memos (
         id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id),
-        title TEXT NOT NULL, body TEXT NOT NULL, image TEXT,
+        title TEXT NOT NULL, body TEXT NOT NULL, image TEXT, image_filename TEXT,
         updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
       );
     `);
     if (!db.prepare("SELECT 1 FROM pragma_table_info('memos') WHERE name = 'image'").get()) {
       db.exec('ALTER TABLE memos ADD COLUMN image TEXT');
+    }
+    if (!db.prepare("SELECT 1 FROM pragma_table_info('memos') WHERE name = 'image_filename'").get()) {
+      db.exec('ALTER TABLE memos ADD COLUMN image_filename TEXT');
     }
     if (db.prepare('SELECT 1 FROM users LIMIT 1').get()) {
       db.exec('COMMIT');

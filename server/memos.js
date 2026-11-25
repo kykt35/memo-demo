@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { encodeImage, invalidImage } from './images.js';
 import { imageFiles } from './image-files.js';
 
-const columns = 'id, title, body, image, updated_at';
+const columns = 'id, title, body, image, image_filename, updated_at';
 const prefix = '/api/memos/images/';
 const missing = res => res.status(404).json({ error: 'メモが見つかりません。' });
 
@@ -24,9 +24,11 @@ export function memoRoutes(db, directory) {
   const list = db.prepare(`SELECT ${columns} FROM memos WHERE user_id = ? ORDER BY updated_at DESC, id DESC`);
   const find = db.prepare('SELECT image FROM memos WHERE id = ? AND user_id = ?');
   const ownsImage = db.prepare('SELECT 1 FROM memos WHERE image = ? AND user_id = ?');
-  const create = db.prepare(`INSERT INTO memos (title, body, image, user_id) VALUES (?, ?, ?, ?) RETURNING ${columns}`);
+  const create = db.prepare(`INSERT INTO memos (title, body, image, image_filename, user_id)
+    VALUES (?, ?, ?, ?, ?) RETURNING ${columns}`);
   const update = db.prepare(`UPDATE memos SET title = COALESCE(?, title), body = COALESCE(?, body),
-    image = CASE WHEN ? THEN ? ELSE image END, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    image = CASE WHEN ? THEN ? ELSE image END, image_filename = CASE WHEN ? THEN ? ELSE image_filename END,
+    updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
     WHERE id = ? AND user_id = ? RETURNING ${columns}`);
   const remove = db.prepare('DELETE FROM memos WHERE id = ? AND user_id = ? RETURNING image');
 
@@ -44,6 +46,11 @@ export function memoRoutes(db, directory) {
     const values = fields(req.body, creating);
     if (!values) return res.status(400).json({ error: 'タイトルは1〜100文字、本文は5,000文字以内で入力してください。' });
     const hasImage = Object.hasOwn(req.body, 'image');
+    const filename = req.body.image_filename ?? null;
+    if (filename !== null && (!hasImage || req.body.image === null || typeof filename !== 'string' ||
+        !filename.length || filename.length > 1024 || filename.includes('/'))) {
+      return res.status(400).json({ error: '添付画像のファイル名が不正です。' });
+    }
     let image = null;
     if (hasImage && req.body.image !== null) {
       let bytes;
@@ -59,10 +66,10 @@ export function memoRoutes(db, directory) {
       db.exec('BEGIN IMMEDIATE');
       try {
         if (creating) {
-          saved = create.get(values.title, values.body ?? '', image, owner);
+          saved = create.get(values.title, values.body ?? '', image, filename, owner);
         } else {
           previous = find.get(req.params.id, owner);
-          saved = update.get(values.title, values.body, Number(hasImage), image, req.params.id, owner);
+          saved = update.get(values.title, values.body, Number(hasImage), image, Number(hasImage), filename, req.params.id, owner);
         }
         db.exec('COMMIT');
       } catch (error) {
