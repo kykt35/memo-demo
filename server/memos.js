@@ -22,7 +22,7 @@ export function memoRoutes(db, directory) {
   const files = imageFiles(directory, 'memo', memoImagePrefix);
   const list = db.prepare(`SELECT ${columns} FROM memos WHERE user_id = ? ORDER BY updated_at DESC, id DESC`);
   const find = db.prepare('SELECT image FROM memos WHERE id = ? AND user_id = ?');
-  const visibleImage = db.prepare('SELECT 1 FROM memos WHERE image = ? AND (user_id = ? OR ? = 1)');
+  const visibleImage = db.prepare('SELECT 1 FROM memos WHERE image = ? AND user_id = ? OR ? = 1');
   const create = db.prepare(`INSERT INTO memos (title, body, image, image_filename, user_id)
     VALUES (?, ?, ?, ?, ?) RETURNING ${columns}`);
   const update = db.prepare(`UPDATE memos SET title = COALESCE(?, title), body = COALESCE(?, body),
@@ -34,10 +34,15 @@ export function memoRoutes(db, directory) {
   router.get('/', (req, res) => res.json(list.all(req.user.id)));
   router.get('/images/:filename', (req, res) => {
     const { filename } = req.params;
-    if (!files.valid(filename) || !visibleImage.get(memoImagePrefix + filename, req.user.id, Number(req.user.role === 'admin'))) {
+    if (!filename || !visibleImage.get(memoImagePrefix + filename, req.user.id, Number(req.user.role === 'admin'))) {
       return res.sendStatus(404);
     }
-    res.sendFile(filename, { root: directory, dotfiles: 'deny', cacheControl: false });
+    res.sendFile(path.join(directory, filename), { dotfiles: 'deny', cacheControl: false },(error) => {
+      if (error) {
+        console.error(error);
+        return res.sendStatus(500);
+      }
+    });
   });
 
   async function save(req, res) {
