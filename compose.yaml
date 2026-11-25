@@ -9,8 +9,5 @@ services:
       BOB_PASSWORD: ${BOB_PASSWORD:?BOB_PASSWORD is required}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}
     volumes:
-      - memo-data:/data
+      - ./tmp/data:/data
       - ./tmp/storage:/app/tmp/storage
-
-volumes:
-  memo-data:
