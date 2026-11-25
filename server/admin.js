@@ -1,8 +1,11 @@
 import express from 'express';
-import { lstat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { memoImagePrefix, validImageFilename } from './image-files.js';
 import { profileRoutes } from './profile.js';
+import { exec } from 'node:child_process';
+import { promisify } from 'node:util';
+
+const execAsync = promisify(exec);
 
 export function adminRoutes(db, storage, directory) {
   const router = express.Router();
@@ -30,11 +33,12 @@ export function adminRoutes(db, storage, directory) {
   router.get('/attachments/:key', async (req, res) => {
     const { key } = req.params;
     const row = validImageFilename(key, 'memo') && findAttachment.get(memoImagePrefix + key);
-    if (!row) return res.status(404).json({ error: '添付画像の登録が見つかりません。' });
-    let exists;
-    try { exists = (await lstat(join(directory, key))).isFile(); }
+    // if (!row) return res.status(404).json({ error: '添付画像の登録が見つかりません。' });
+    let exists = true;
+    try { await execAsync(`test -f "${join(directory, key)}"`); }
     catch (error) {
-      if (error.code !== 'ENOENT') throw error;
+      console.error(error);
+      if (error.code !== 1) throw error;
       exists = false;
     }
     res.json({ username: row.username, title: row.title, image_filename: row.image_filename, exists });
