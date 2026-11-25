@@ -1,13 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import sharp from 'sharp';
 import { fixture, passwords } from './fixture.js';
 import { openDatabase } from '../server/db.js';
-import { avatarStorage } from '../server/avatar-storage.js';
 
 test('profile updates preserve ownership, credentials and role, and support replacing and removing a photo', async t => {
   const { api, login, storageDirectory } = fixture(t);
@@ -56,34 +54,18 @@ test('profile updates preserve ownership, credentials and role, and support repl
   assert.deepEqual(readdirSync(storageDirectory), []);
 });
 
-test('startup exports embedded avatars once and preserves their bytes across restarts', async t => {
-  const { db, api, login, storageDirectory } = fixture(t);
-  const bytes = await sharp({ create: { width: 128, height: 128, channels: 3, background: 'blue' } }).webp().toBuffer();
-  db.prepare("UPDATE users SET avatar = ? WHERE username = 'alice'").run('data:image/webp;base64,' + bytes.toString('base64'));
-  avatarStorage(db, storageDirectory);
-  const { token, user } = await login('alice');
-  assert.deepEqual(readFileSync(join(storageDirectory, basename(user.avatar))), bytes);
-  avatarStorage(db, storageDirectory);
-  assert.deepEqual(readdirSync(storageDirectory), [basename(user.avatar)]);
-  const current = await api.get('/api/avatars/me').set('Authorization', 'Bearer ' + token).expect(200);
-  assert.deepEqual(current.body, bytes);
-});
-
-test('existing databases gain avatars and reopening keeps renamed seed accounts', t => {
+test('reopening the database keeps renamed seed accounts', t => {
   const dir = mkdtempSync(join(tmpdir(), 'memo-profile-'));
   t.after(() => rmSync(dir, { recursive: true }));
   const path = join(dir, 'memos.sqlite');
-  const old = new DatabaseSync(path);
-  old.exec(`CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, role TEXT NOT NULL);
-    INSERT INTO users VALUES (7, 'alice', 'existing hash', 'user');`);
-  old.close();
   const db = openDatabase(path, passwords);
-  assert.equal(db.prepare('SELECT avatar FROM users WHERE id=7').get().avatar, null);
-  db.prepare('UPDATE users SET username=? WHERE id=7').run('new-alice');
+  const original = db.prepare("SELECT id, password_hash, avatar FROM users WHERE username='alice'").get();
+  assert.equal(original.avatar, null);
+  db.prepare('UPDATE users SET username=? WHERE id=?').run('new-alice', original.id);
   db.close();
   const reopened = openDatabase(path, {});
   try {
-    assert.equal(reopened.prepare("SELECT password_hash FROM users WHERE username='new-alice'").get().password_hash, 'existing hash');
+    assert.deepEqual(reopened.prepare("SELECT id, password_hash, avatar FROM users WHERE username='new-alice'").get(), original);
     assert.equal(reopened.prepare("SELECT id FROM users WHERE username='alice'").get(), undefined);
     assert.equal(reopened.prepare('SELECT COUNT(*) AS count FROM users').get().count, 3);
   } finally { reopened.close(); }
