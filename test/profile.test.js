@@ -54,6 +54,39 @@ test('profile updates preserve ownership, credentials and role, and support repl
   assert.deepEqual(readdirSync(storageDirectory), []);
 });
 
+test('only an administrator can edit another account, keeping its memos and credentials', async t => {
+  const { api, login } = fixture(t);
+  const alice = 'Bearer ' + (await login('alice')).token;
+  const admin = 'Bearer ' + (await login('admin')).token;
+  await api.post('/api/memos').set('Authorization', alice).send({ title: '講義' }).expect(201);
+  const users = async () => (await api.get('/api/admin/users').set('Authorization', admin).expect(200)).body;
+  const target = (await users()).find(row => row.username === 'alice');
+  const path = '/api/admin/users/' + target.id + '/profile';
+  const patch = data => api.patch(path).set('Authorization', admin).send(data);
+  await api.patch(path).send({ username: 'other' }).expect(401);
+  await api.patch(path).set('Authorization', alice).send({ username: 'other' }).expect(403);
+  await api.patch('/api/admin/users/9999/profile').set('Authorization', admin).send({ username: 'other' }).expect(404);
+  await patch({ username: 'bob' }).expect(409);
+  const upload = async color => {
+    const png = await sharp({ create: { width: 24, height: 24, channels: 3, background: color } }).png().toBuffer();
+    return 'data:image/png;base64,' + png.toString('base64');
+  };
+  const { body: updated } = await patch({ username: 'みどり', avatar: await upload('green'), role: 'admin' }).expect(200);
+  assert.equal(updated.role, 'user');
+  const row = (await users()).find(row => row.id === target.id);
+  assert.equal(row.username, 'みどり');
+  assert.equal(row.memo_count, 1);
+  assert.equal(row.avatar, updated.avatar);
+  assert.equal((await login('admin')).user.avatar, null);
+  const fresh = await api.post('/api/login').send({ username: 'みどり', password: passwords.alice }).expect(200);
+  assert.deepEqual(fresh.body.user, updated);
+  await api.get(updated.avatar).set('Authorization', alice).expect(200);
+  const second = await patch({ avatar: await upload('red') }).expect(200);
+  await api.get(updated.avatar).set('Authorization', admin).expect(404);
+  await patch({ avatar: null }).expect(200);
+  await api.get(second.body.avatar).set('Authorization', admin).expect(404);
+});
+
 test('reopening the database keeps renamed seed accounts', t => {
   const dir = mkdtempSync(join(tmpdir(), 'memo-profile-'));
   t.after(() => rmSync(dir, { recursive: true }));

@@ -14,9 +14,14 @@ function reloadPage() {
 
 async function enter(role, listStatus = 200, path = '/') {
   const username = role === 'admin' ? 'admin' : 'alice';
-  const fetch = vi.fn(async path => {
+  const member = { id: 2, username: 'bob', role: 'user', memo_count: 0, is_self: 0 };
+  const fetch = vi.fn(async (path, options) => {
     if (path === '/api/login') return response({ token: 'token', user: { username, role } });
-    if (path === '/api/admin/users') return response([{ username: 'bob', role: 'user', memo_count: 0 }]);
+    if (path === '/api/admin/users') return response([member]);
+    if (path === '/api/admin/users/2/profile' && options.method === 'PATCH') {
+      member.username = JSON.parse(options.body).username;
+      return response({ username: member.username, role: member.role, avatar: null });
+    }
     return listStatus === 401 ? response({ error: 'ログインが必要です。' }, 401) : response([]);
   });
   vi.stubGlobal('fetch', fetch);
@@ -90,6 +95,20 @@ test('an admin can sign in from the admin URL', async () => {
   await enter('admin', 200, '/admin');
   await screen.findByRole('cell', { name: 'bob' });
   expect(window.location.pathname).toBe('/admin');
+});
+
+test('admin can cancel or save an edit without switching accounts', async () => {
+  const fetch = await enter('admin', 200, '/admin');
+  fireEvent.click(await screen.findByRole('button', { name: 'bob を編集' }));
+  fireEvent.change(screen.getByLabelText('ユーザー名'), { target: { value: 'discard' } });
+  fireEvent.click(screen.getByRole('button', { name: 'キャンセル' }));
+  fireEvent.click(screen.getByRole('button', { name: 'bob を編集' }));
+  expect(screen.getByLabelText('ユーザー名').value).toBe('bob');
+  fireEvent.change(screen.getByLabelText('ユーザー名'), { target: { value: 'new-bob' } });
+  fireEvent.click(screen.getByRole('button', { name: '保存' }));
+  expect(await screen.findByRole('cell', { name: 'new-bob' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'admin のプロフィール' })).toBeTruthy();
+  expect(fetch.mock.calls.filter(([, options]) => options.method === 'PATCH')).toHaveLength(1);
 });
 
 test('a regular user who opens the admin URL only loads personal memos', async () => {

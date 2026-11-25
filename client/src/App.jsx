@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { api } from './api.js';
 import Memos from './Memos.jsx';
+import AdminUsers from './AdminUsers.jsx';
 import Profile, { Avatar } from './Profile.jsx';
 import { readSession, writeSession } from './session.js';
 
@@ -78,10 +79,11 @@ function Workspace({ page, session, onLogout, onProfileChange }) {
         page === 'profile' ? <Profile initial={entries} request={request} token={session.token} onSave={user => {
           setEntries(user); onProfileChange(session, user);
         }} /> :
-        <section className="panel"><h2>ユーザー別のメモ件数</h2>
-          <table><thead><tr><th>ユーザー名</th><th>権限</th><th>メモ件数</th></tr></thead>
-          <tbody>{entries.map(row => <tr key={row.username}><td><span className="person"><Avatar username={row.username} src={row.avatar} token={session.token} />{row.username}</span></td><td>{row.role === 'admin' ? '管理者' : '一般'}</td><td>{row.memo_count}</td></tr>)}</tbody></table>
-        </section>}
+        <AdminUsers users={entries} request={request} token={session.token} onSave={(target, user) => {
+          setEntries(rows => rows.map(row => row.id === target.id ? { ...row, ...user } : row));
+          if (target.is_self) onProfileChange(session, user);
+          else refresh(n => n + 1);
+        }} />}
     </main>
   </>;
 }

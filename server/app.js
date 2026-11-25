@@ -2,7 +2,7 @@ import express from 'express';
 import { fileURLToPath } from 'node:url';
 import { authenticate, login } from './auth.js';
 import { memoRoutes } from './memos.js';
-import { userSummary } from './admin.js';
+import { adminRoutes } from './admin.js';
 import { profileRoutes } from './profile.js';
 import { avatarStorage } from './avatar-storage.js';
 
@@ -26,7 +26,7 @@ export function createApp(db, key, storageDirectory = fileURLToPath(new URL('../
   app.get('/api/avatars/:filename', storage.serve);
   app.use('/api/profile', profileRoutes(db, storage));
   app.use('/api/memos', json, memoRoutes(db));
-  app.get('/api/admin/users', userSummary(db));
+  app.use('/api/admin', adminRoutes(db, storage));
   app.use('/api', (_req, res) => res.status(404).json({ error: 'API が見つかりません。' }));
   const clientRoot = fileURLToPath(new URL('../client/dist/', import.meta.url));
   app.use(express.static(clientRoot));

@@ -37,7 +37,7 @@ function readImage(file) {
   });
 }
 
-export default function Profile({ initial, request, onSave, token }) {
+export default function Profile({ initial, request, onSave, token, endpoint = 'profile', onCancel }) {
   const [username, setUsername] = useState(initial.username);
   // undefined keeps the current image; null removes it.
   const [file, setFile] = useState(undefined);
@@ -72,7 +72,7 @@ export default function Profile({ initial, request, onSave, token }) {
       const data = {};
       if (username.trim() !== initial.username) data.username = username.trim();
       if (file !== undefined) data.avatar = file ? await readImage(file) : null;
-      const user = await request('profile', { method: 'PATCH', data });
+      const user = await request(endpoint, { method: 'PATCH', data });
       setUsername(user.username); setFile(undefined); setNotice('プロフィールを保存しました。');
       onSave(user);
     } catch (e) { setError(e.message); }
@@ -88,10 +88,11 @@ export default function Profile({ initial, request, onSave, token }) {
       {src && <button type="button" disabled={busy} onClick={() => { setFile(initial.avatar ? null : undefined); setError(''); setNotice(''); }}>画像を外す</button>}
       <label>ユーザー名<input required disabled={busy} value={username} autoComplete="username"
         onChange={event => { setUsername(event.target.value); setNotice(''); }} /></label>
-      <small>変更後は新しいユーザー名でログインします。</small>
+      <small>変更後のログインには、新しいユーザー名を使います。</small>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       <button className="primary" disabled={busy || !changed}>{busy ? '保存中…' : '保存'}</button>
+      {onCancel && <button type="button" disabled={busy} onClick={onCancel}>キャンセル</button>}
     </form>
   </section>;
 }

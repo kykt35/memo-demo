@@ -21,7 +21,7 @@ export function login(db, key) {
     if (!timingSafeEqual(digest, Buffer.from(hash, 'hex'))) {
       return res.status(401).json({ error: 'パスワードが違います。' });
     }
-    const payload = { username: user.username, role: user.role };
+    const payload = { username: user.username, role: user.role, isAdmin: user.role === 'admin' };
     const token = jwt.sign(payload, key, { subject: String(user.id), algorithm: 'HS256', expiresIn: '1h' });
     res.json({ token, user: { username: user.username, role: user.role, avatar: user.avatar } });
   };
@@ -34,16 +34,13 @@ export function authenticate(db, key) {
     if (!match) return unauthorized(res);
     let decoded;
     try {
-      decoded = jwt.decode(match[1]);
-      // console.log(decoded);
-      if (typeof decoded.sub !== 'string' || !Number.isInteger(decoded.exp)) throw new Error('Invalid token');
-      req.user = find.get(decoded.sub);
-      // console.log(req.user);
-      if (!req.user) return unauthorized(res);
-      next();
+      decoded = jwt.verify(match[1], key, { algorithms: ['HS256'] });
     } catch {
-      console.log('error');
       return unauthorized(res);
     }
+    if (typeof decoded.sub !== 'string' || !Number.isInteger(decoded.exp)) return unauthorized(res);
+    req.user = find.get(decoded.sub);
+    if (!req.user) return unauthorized(res);
+    next();
   };
 }

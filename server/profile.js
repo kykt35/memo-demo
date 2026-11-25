@@ -16,9 +16,17 @@ async function thumbnail(value) {
 }
 
 export function profileRoutes(db, storage) {
-  const router = express.Router();
+  const router = express.Router({ mergeParams: true });
   const get = db.prepare('SELECT username, role, avatar FROM users WHERE id = ?');
-  router.get('/', (req, res) => res.json(get.get(req.user.id)));
+  router.use((req, res, next) => {
+    const id = req.params.userId ?? req.user.id;
+    const profile = get.get(id);
+    if (!profile) return res.status(404).json({ error: 'ユーザーが見つかりません。' });
+    res.locals.profileId = id;
+    res.locals.profile = profile;
+    next();
+  });
+  router.get('/', (_req, res) => res.json(res.locals.profile));
   router.patch('/', express.json({ limit: '3mb' }), async (req, res) => {
     const data = req.body ?? {};
     const hasName = Object.hasOwn(data, 'username');
@@ -37,7 +45,7 @@ export function profileRoutes(db, storage) {
       catch { return res.status(400).json({ error: invalidImage }); }
     }
     try {
-      res.json(storage.updateProfile(req.user.id, name, hasAvatar ? avatar : undefined));
+      res.json(storage.updateProfile(res.locals.profileId, name, hasAvatar ? avatar : undefined));
     } catch (error) {
       if (error.errcode !== 2067) throw error;
       res.status(409).json({ error: 'このユーザー名はすでに使われています。' });

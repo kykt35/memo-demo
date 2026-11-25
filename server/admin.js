@@ -1,11 +1,19 @@
-export function userSummary(db) {
+import express from 'express';
+import { profileRoutes } from './profile.js';
+
+export function adminRoutes(db, storage) {
+  const router = express.Router();
   const summary = db.prepare(`
-    SELECT users.username, users.role, users.avatar, COUNT(memos.id) AS memo_count
+    SELECT users.id, users.username, users.role, users.avatar, COUNT(memos.id) AS memo_count,
+           users.id = ? AS is_self
     FROM users LEFT JOIN memos ON memos.user_id = users.id
     GROUP BY users.id ORDER BY users.username
   `);
-  return (req, res) => {
+  router.use((req, res, next) => {
     if (req.user.role !== 'admin') return res.status(403).json({ error: '管理者権限が必要です。' });
-    res.json(summary.all());
-  };
+    next();
+  });
+  router.get('/users', (req, res) => res.json(summary.all(req.user.id)));
+  router.use('/users/:userId/profile', profileRoutes(db, storage));
+  return router;
 }
