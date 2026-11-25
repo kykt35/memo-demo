@@ -1,7 +1,8 @@
 import express from 'express';
 import { profileRoutes } from './profile.js';
+import { adminAttachments } from './admin-attachments.js';
 
-export function adminRoutes(db, storage) {
+export function adminRoutes(db, storage, directory) {
   const router = express.Router();
   const summary = db.prepare(`
     SELECT users.id, users.username, users.role, users.avatar, COUNT(memos.id) AS memo_count,
@@ -14,6 +15,7 @@ export function adminRoutes(db, storage) {
     next();
   });
   router.get('/users', (req, res) => res.json(summary.all(req.user.id)));
+  router.use('/attachments', adminAttachments(db, directory));
   router.use('/users/:userId/profile', profileRoutes(db, storage));
   return router;
 }

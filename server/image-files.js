@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+export const memoImagePrefix = '/api/memos/images/';
+
 export function imageFiles(directory, kind, prefix) {
   mkdirSync(directory, { recursive: true });
 
