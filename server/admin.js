@@ -1,7 +1,10 @@
 import express from 'express';
+import { lstat } from 'node:fs/promises';
+import { join } from 'node:path';
+import { memoImagePrefix, validImageFilename } from './image-files.js';
 import { profileRoutes } from './profile.js';
 
-export function adminRoutes(db, storage, memoFiles) {
+export function adminRoutes(db, storage, directory) {
   const router = express.Router();
   const summary = db.prepare(`
     SELECT users.id, users.username, users.role, users.avatar, COUNT(memos.id) AS memo_count,
@@ -22,19 +25,19 @@ export function adminRoutes(db, storage, memoFiles) {
   });
   router.get('/users', (req, res) => res.json(summary.all(req.user.id)));
   router.get('/attachments', (_req, res) => {
-    res.json(attachments.all().map(({ image, ...memo }) => ({ ...memo, key: image.slice(memoFiles.prefix.length) })));
+    res.json(attachments.all().map(({ image, ...memo }) => ({ ...memo, key: image.slice(memoImagePrefix.length) })));
   });
   router.get('/attachments/:key', async (req, res) => {
     const { key } = req.params;
-    const row = memoFiles.valid(key) && findAttachment.get(memoFiles.prefix + key);
+    const row = validImageFilename(key, 'memo') && findAttachment.get(memoImagePrefix + key);
     if (!row) return res.status(404).json({ error: '添付画像の登録が見つかりません。' });
-    res.json({ username: row.username, title: row.title, image_filename: row.image_filename, exists: await memoFiles.exists(key) });
-  });
-  router.get('/attachment-status', async (_req, res) => {
-    const rows = attachments.all();
-    if (!rows.length) return res.json([]);
-    const urls = await memoFiles.storedUrls();
-    res.json(rows.map(({ image, ...memo }) => ({ ...memo, exists: urls.has(image) })));
+    let exists;
+    try { exists = (await lstat(join(directory, key))).isFile(); }
+    catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      exists = false;
+    }
+    res.json({ username: row.username, title: row.title, image_filename: row.image_filename, exists });
   });
   router.use('/users/:userId/profile', profileRoutes(db, storage));
   return router;

@@ -1,14 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { lstat, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+
+export const memoImagePrefix = '/api/memos/images/';
+
+export function validImageFilename(filename, kind) {
+  return typeof filename === 'string' && filename.startsWith(kind + '-') && /^[0-9a-f-]{36}\.webp$/.test(filename.slice(kind.length + 1));
+}
 
 export function imageFiles(directory, kind, prefix) {
   mkdirSync(directory, { recursive: true });
 
-  function valid(filename) {
-    return typeof filename === 'string' && filename.startsWith(kind + '-') && /^[0-9a-f-]{36}\.webp$/.test(filename.slice(kind.length + 1));
-  }
+  const valid = filename => validImageFilename(filename, kind);
 
   function remove(url) {
     if (!url?.startsWith(prefix)) return;
@@ -30,24 +33,5 @@ export function imageFiles(directory, kind, prefix) {
     return url;
   }
 
-  async function storedUrls() {
-    let entries;
-    try { entries = await readdir(directory, { withFileTypes: true }); }
-    catch (error) {
-      if (error.code === 'ENOENT') return new Set();
-      throw error;
-    }
-    return new Set(entries.filter(entry => entry.isFile() && valid(entry.name)).map(entry => prefix + entry.name));
-  }
-
-  async function exists(filename) {
-    if (!valid(filename)) return false;
-    try { return (await lstat(join(directory, filename))).isFile(); }
-    catch (error) {
-      if (error.code === 'ENOENT') return false;
-      throw error;
-    }
-  }
-
-  return { prefix, valid, write, remove, storedUrls, exists };
+  return { valid, write, remove };
 }

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { imageFiles, memoImagePrefix } from './image-files.js';
 import { encodeImage, invalidImage } from './images.js';
 
 const columns = 'id, title, body, image, image_filename, updated_at';
@@ -16,8 +17,9 @@ function fields(input, creating) {
   return { title, body: input.body ?? null };
 }
 
-export function memoRoutes(db, directory, files) {
+export function memoRoutes(db, directory) {
   const router = Router();
+  const files = imageFiles(directory, 'memo', memoImagePrefix);
   const list = db.prepare(`SELECT ${columns} FROM memos WHERE user_id = ? ORDER BY updated_at DESC, id DESC`);
   const find = db.prepare('SELECT image FROM memos WHERE id = ? AND user_id = ?');
   const ownsImage = db.prepare('SELECT 1 FROM memos WHERE image = ? AND user_id = ?');
@@ -32,7 +34,7 @@ export function memoRoutes(db, directory, files) {
   router.get('/', (req, res) => res.json(list.all(req.user.id)));
   router.get('/images/:filename', (req, res) => {
     const { filename } = req.params;
-    if (!files.valid(filename) || !ownsImage.get(files.prefix + filename, req.user.id)) return res.sendStatus(404);
+    if (!files.valid(filename) || !ownsImage.get(memoImagePrefix + filename, req.user.id)) return res.sendStatus(404);
     res.sendFile(filename, { root: directory, dotfiles: 'deny' });
   });
 

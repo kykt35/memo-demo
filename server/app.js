@@ -1,7 +1,6 @@
 import express from 'express';
 import { fileURLToPath } from 'node:url';
 import { authenticate, login } from './auth.js';
-import { imageFiles } from './image-files.js';
 import { memoRoutes } from './memos.js';
 import { adminRoutes } from './admin.js';
 import { profileRoutes } from './profile.js';
@@ -10,7 +9,6 @@ import { avatarStorage } from './avatar-storage.js';
 export function createApp(db, key, storageDirectory = fileURLToPath(new URL('../tmp/storage/', import.meta.url))) {
   const app = express();
   const storage = avatarStorage(db, storageDirectory);
-  const memoFiles = imageFiles(storageDirectory, 'memo', '/api/memos/images/');
   app.disable('x-powered-by');
   app.use((req, res, next) => {
     const started = performance.now();
@@ -27,8 +25,8 @@ export function createApp(db, key, storageDirectory = fileURLToPath(new URL('../
   app.use('/api', authenticate(db, key));
   app.get('/api/avatars/:filename', storage.serve);
   app.use('/api/profile', profileRoutes(db, storage));
-  app.use('/api/memos', express.json({ limit: '3mb' }), memoRoutes(db, storageDirectory, memoFiles));
-  app.use('/api/admin', adminRoutes(db, storage, memoFiles));
+  app.use('/api/memos', express.json({ limit: '3mb' }), memoRoutes(db, storageDirectory));
+  app.use('/api/admin', adminRoutes(db, storage, storageDirectory));
   app.use('/api', (_req, res) => res.status(404).json({ error: 'API が見つかりません。' }));
   const clientRoot = fileURLToPath(new URL('../client/dist/', import.meta.url));
   app.use(express.static(clientRoot));
