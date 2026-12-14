@@ -1,6 +1,6 @@
 # メモ帳
 
-React と Express で作った講義用のメモアプリ。SQLite にユーザーとメモを保存し、ひとつの Docker コンテナから画面と API を配信する。
+React と Express で作ったセキュリティ講義用のメモアプリ。SQLite にユーザーとメモを保存し、ひとつの Docker コンテナから画面と API を配信する。
 
 ## 起動
 
