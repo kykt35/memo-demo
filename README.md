@@ -17,7 +17,6 @@ docker compose up -d --build
 |---|---|---|
 | `alice` | `alice-memo` | 一般 |
 | `bob` | `bob-memo` | 一般 |
-| `admin` | `admin-memo` | 管理者 |
 
 セットアップ時に JWT 署名鍵をランダムに生成する。初期パスワードを変えたい場合は、初回起動前に `.env` を編集する。
 
